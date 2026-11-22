@@ -15,7 +15,7 @@
 | Sage runner 优雅降级 | `sagemath_runner.py --json` 无 sage 时输出 "No Python command with SageMath import support was found..." 退出码 0 |
 | Sage 体积：53MB API 文本 + 4.6MB manifest | `du -sh AI4Math-Sagemath-skill/sagemath-skill/references/*`（api 53M, reference_manifest.jsonl 4.6M, domain_index.json 504K） |
 | Sage 许可证 GPLv3 | `AI4Math-Sagemath-skill/LICENSE`（另 note: runner 脚本与 references 的许可需逐文件核实） |
-| math-glossary 上游 19 测试全绿 | `python3 -m unittest discover -s skills/math-glossary/tests` → Ran 19 tests, OK；且我们捆绑的 scripts 与上游**逐字节一致**（diff 证实） |
+| math-glossary 上游 19 测试全绿 | `python3 -m unittest discover -s skills/math-glossary/tests` → Ran 19 tests, OK；捆绑 scripts 与上游行为一致，除 `glossary_export.py` 的本地 pyright 注释头外逐字节一致（见 `UPSTREAM.json`） |
 | 我们捆绑的 5 个 glossary 脚本全部可执行 | 每个 `--help` rc=0；backup 真实回环 ✓；export 真实产出 xlsx ✓（openpyxl 已装） |
 | Optimization 仓库结构 | 6 个子技能：cdopt-optimization（有 scripts+references+agents）、osqp-solver（有 scripts）、mixed-integer-programming、second-order-cone-programming、or-solver、optskills（有 skill_library 子目录） |
 | Writing 仓库结构 | 2 个子技能：paper-writing、math-beamer（Beamer 演示文稿工作流） |

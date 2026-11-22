@@ -10,8 +10,9 @@ This package contains code and skill content adapted from third-party sources.
 - Adapted commit: recorded in `UPSTREAM.json`
 - Changes: SKILL.md trigger text and script invocation guidance adapted for the
   DSH tool surface (`verymath_glossary_*` tools); Python scripts are included
-  verbatim. Skill content and scripts remain under the upstream MIT license;
-  this NOTICE and UPSTREAM.json record the provenance.
+  with behaviour unchanged, except that `glossary_export.py` has a local
+  pyright-comment header. Skill content and scripts remain under the upstream
+  MIT license; this NOTICE and UPSTREAM.json record the provenance.
 
 ## VeryMath AI4Math-Paper-Reading (`math-paper-reading`, `graph-theory-paper-reading`, `after-ocr`)
 

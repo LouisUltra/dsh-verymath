@@ -12,8 +12,8 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type {} from '@deepseek-ai/dsh-fs'
 import { spawn } from 'node:child_process'
 import { isAbsolute, resolve } from 'node:path'
-import { VeryMathError, isVeryMathError } from '@louisultra/dsh-verymath/core'
-import { bundledSkillsDir, checkGate, computeTopology, dependencySummary, executableSearchDirs, findExcerpt, focusClosure, loadManifest, mergeBatches, mergeStructures, parsePaperBatch, parsePaperStructure, readCorpusDocWindow, renderMermaid, resolveCorpusRoot, resolveExecutable, resolveSageExecutable, sageSearchDirs, searchSageRefs, termsFor, upsertTerms, type GateResult, type TermUpsert } from '@louisultra/dsh-verymath/core'
+import { VeryMathError, isVeryMathError } from '../core/index.ts'
+import { bundledSkillsDir, checkGate, computeTopology, dependencySummary, executableSearchDirs, findExcerpt, focusClosure, loadManifest, mergeBatches, mergeStructures, parsePaperBatch, parsePaperStructure, readCorpusDocWindow, renderMermaid, resolveCorpusRoot, resolveExecutable, resolveSageExecutable, sageSearchDirs, searchSageRefs, termsFor, upsertTerms, type GateResult, type TermUpsert } from '../core/index.ts'
 
 
 // Re-exported for the tool-level tests and for callers that imported these from

@@ -20,15 +20,7 @@
       "node"
     ],
     "rootDir": "src",
-    "outDir": "lib",
-    "paths": {
-      "@louisultra/dsh-verymath/core": [
-        "./src/core/index.ts"
-      ],
-      "@louisultra/dsh-verymath/tool": [
-        "./src/tool/index.ts"
-      ]
-    }
+    "outDir": "lib"
   },
   "include": [
     "src"

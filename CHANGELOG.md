@@ -3,6 +3,55 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.2] - 2026-11-23
+
+### Fixed
+
+- **The Python tool and the environment panel could still disagree.** After
+  0.7.1 moved executable discovery into `core/exec.ts`, the panel used that
+  resolver but `ctx.verymath.resolvePython()` still spawned the bare configured
+  name. A desktop app that inherited no login-shell `PATH` could therefore find
+  a conda interpreter in the panel and fail the glossary tools, and a configured
+  `pythonExecutable`/`DSH_OFFICE_PYTHON` was invisible to the panel. Python
+  resolution now goes through the same absolute-path search on both surfaces,
+  and the runtime owns the configured-interpreter lookup the panel calls.
+- The tool module imported `core` through its published package specifier while
+  building from the same package. That depended on a TypeScript path alias and
+  made the EduWork package copy diverge; it now imports the sibling core module
+  directly.
+- A path whose parent component is a regular file reports `ENOTDIR` on some
+  platforms. It is now treated as "the glossary does not exist yet" just like
+  `ENOENT`, instead of surfacing an I/O error that blocks a legitimate first
+  write.
+- The glossary coverage audit still described the upstream suite as partially
+  testing bundled scripts. It now records what `test:upstream` really checks;
+  the default runtime probe exercises the bundled build path separately.
+- The same audit claimed every bundled glossary script was byte-identical to
+  upstream. `glossary_export.py` has a local pyright-comment header; the
+  provenance note now states that exception instead of overclaiming.
+- The DSH peer range did not actually admit `0.2.2-rc.3`: npm reports
+  `>=0.2.1-rc.5 <0.3.0-0` as `1` for newer `0.2.2` pre-releases, so the old
+  `|| 0.2.2-rc.1` clause made the upstream target look incompatible. The
+  explicit pre-release branch now covers `>=0.2.2-rc.1 <0.2.3-0`, with a
+  manifest regression test covering both the runtime and its boundaries.
+
+### Tests
+
+- Added a PATH-starved conda fallback regression and a panel/runtime
+  configured-interpreter test. The runtime probe now also asserts that
+  `verymath_python_check` and the panel resolver return the same executable.
+- Added the development guide that the README already pointed to, and included
+  it in the npm package. It records the current 185-test/16-check baseline,
+  upstream-suite scope, unpacked behavior, and package verification commands.
+- Upgraded Vitest from 4.1.8 to 4.1.12, clearing the direct development-only
+  advisory for the mock path-traversal issue. The remaining high-severity audit
+  entries all come from the pinned DSH `0.2.2-rc.1` development peers.
+- Declared `@deepseek-ai/dsh-scope`, `@deepseek-ai/dsh-util-values`, React and
+  the React testing types as direct development dependencies. They were only
+  transitive before, which hid missing packages in a clean DSH `rc.3` install.
+- Added `semver` as a development dependency for an executable check of the
+  supported DSH peers; it is not part of the production dependency surface.
+
 ## [0.7.1] - 2026-11-11
 
 ### Fixed
@@ -94,7 +143,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   client errors, not 500s; the paper route returns topology plus an SVG that
   actually contains the entity labels.
 
-@@## [0.5.0] - 2026-11-11
+## [0.5.0] - 2026-11-11
 
 ### Added
 
