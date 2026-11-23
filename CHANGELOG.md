@@ -44,8 +44,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   it in the npm package. It records the current 185-test/16-check baseline,
   upstream-suite scope, unpacked behavior, and package verification commands.
 - Upgraded Vitest from 4.1.8 to 4.1.12, clearing the direct development-only
-  advisory for the mock path-traversal issue. The remaining high-severity audit
-  entries all come from the pinned DSH `0.2.2-rc.1` development peers.
+  advisory for the mock path-traversal issue. The DSH development baseline is
+  now `0.2.2-rc.3`, matching EduWork 0.4.14; a clean `npm ci` and the full
+  dependency audit both pass without `--legacy-peer-deps`.
 - Declared `@deepseek-ai/dsh-scope`, `@deepseek-ai/dsh-util-values`, React and
   the React testing types as direct development dependencies. They were only
   transitive before, which hid missing packages in a clean DSH `rc.3` install.

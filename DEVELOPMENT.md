@@ -1,7 +1,8 @@
 # Development and validation
 
 Requires Node.js `24.22.1+` (verified on 24.22.2). Development dependencies pin
-DSH `0.2.2-rc.1`; the peer range also covers `0.2.1-rc.5` and later `0.2.x`.
+DSH `0.2.2-rc.3`, the runtime bundled with EduWork 0.4.14; the peer range also
+covers `0.2.1-rc.5`, `0.2.2-rc.1` and later `0.2.x`.
 
 ```sh
 npm ci
@@ -56,6 +57,5 @@ npm pack --dry-run --json
 
 The dry run must still contain `lib/index.js`, `lib/client.js`,
 `cordis.patch.yml`, all 16 `skills/*/SKILL.md` files, and the documentation
-listed above. The current `0.7.2` candidate is 279 entries; `npm audit
---omit=dev` is clean, while the high-severity audit entries come from the
-pinned DSH `0.2.2-rc.1` development peers.
+listed above. The current `0.7.2` candidate is 279 entries; both the production
+and full development dependency trees audit clean with DSH `0.2.2-rc.3`.

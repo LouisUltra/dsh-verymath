@@ -90,7 +90,7 @@ Skills carry the methodology; tools carry deterministic execution. The plugin co
 
 ## Installation and usage
 
-Requires Node.js `24.22.1+` and DSH `0.2.x`: the peer range covers `0.2.1-rc.5` through `0.2.x` and names `0.2.2-rc.1` explicitly, and the development dependencies pin `0.2.2-rc.1`. The runtime probe detects whether the host mounted a tool executor and adapts to the 0.2.1 single-call and 0.2.2 batch interfaces accordingly.
+Requires Node.js `24.22.1+` and DSH `0.2.x`: development dependencies and the runtime probe pin `0.2.2-rc.3`, the version bundled with EduWork 0.4.14, while the peer range also covers `0.2.1-rc.5`, `0.2.2-rc.1` and later `0.2.x`. The runtime probe detects whether the host mounted a tool executor and adapts to the 0.2.1 single-call and 0.2.2 batch interfaces accordingly.
 
 Python is resolved once per runtime through the plugin setting, `DSH_OFFICE_PYTHON`, PATH and the common conda/Homebrew directories. The tools and the panel receive the same absolute interpreter path, including when a desktop app starts without a login-shell PATH.
 
@@ -113,7 +113,7 @@ Then just ask in a session, e.g. "look up the Chinese term for manifold" or "rea
 
 - **Query and paper validation**: no external dependencies.
 - **Glossary build/export** (`verymath_glossary_build`): requires a local Python 3 plus the upstream script dependencies (`PyYAML`; Excel export additionally needs `openpyxl`, the web UI needs `Flask`). `verymath_python_check` only confirms that `python3` is available; a missing upstream dependency surfaces as a script error (for example `No module named 'yaml'`), so install what you need with `pip install PyYAML openpyxl Flask`. The plugin does not bundle Python.
-- **Platforms**: verified on macOS (Apple Silicon) (DSH CLI sandbox + the EduWork 0.4.13 desktop app itself). Windows is not yet tested: interpreters are resolved through PATH and the common conda directories, and external binaries through PATH and PATHEXT rather than a macOS-only path, but neither has been exercised on Windows. Feedback welcome.
+- **Platforms**: verified on macOS (Apple Silicon), including the DSH CLI sandbox, the EduWork 0.4.13 desktop app and the DSH `0.2.2-rc.3` toolchain. Windows is not yet tested: interpreters are resolved through PATH and the common conda directories, and external binaries through PATH and PATHEXT rather than a macOS-only path, but neither has been exercised on Windows. Feedback welcome.
 
 ## Continuous integration
 

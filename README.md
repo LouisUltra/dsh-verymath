@@ -90,7 +90,7 @@
 
 ## 安装与使用
 
-要求 Node.js `24.22.1+` 与 DSH `0.2.x`：peer 覆盖 `0.2.1-rc.5` 到 `0.2.x` 并显式包含 `0.2.2-rc.1`，开发依赖锁定 `0.2.2-rc.1`。运行探针会检测宿主是否装载了工具执行器，据此自适应 0.2.1 的单调用与 0.2.2 的批量接口。
+要求 Node.js `24.22.1+` 与 DSH `0.2.x`：开发依赖与运行探针锁定 EduWork 0.4.14 所用的 `0.2.2-rc.3`，peer 范围同时覆盖 `0.2.1-rc.5`、`0.2.2-rc.1` 与后续 `0.2.x`。运行探针会检测宿主是否装载了工具执行器，据此自适应 0.2.1 的单调用与 0.2.2 的批量接口。
 
 Python 解释器按“插件配置 → `DSH_OFFICE_PYTHON` → PATH → 常见 conda/Homebrew 目录”解析一次，工具与面板共用同一个绝对路径；从 Finder 启动、没有登录 shell PATH 的桌面应用也能找到 conda 环境里的 Python。
 
@@ -113,7 +113,7 @@ dsh plugin --profile <你的profile> add ./louisultra-dsh-verymath-<version>.tgz
 
 - **查询与论文校验**：无需任何外部依赖。
 - **术语库构建/导出**（`verymath_glossary_build`）：需要本地 Python 3 与上游脚本依赖（`PyYAML`；Excel 导出另需 `openpyxl`，Web 管理界面另需 `Flask`）。`verymath_python_check` 只能确认 `python3` 可用；上游依赖缺失时由脚本报错（如 `No module named 'yaml'`），按需 `pip install PyYAML openpyxl Flask`。插件不捆绑 Python。
-- **平台**：仅在 macOS（Apple Silicon）验证过（DSH CLI 沙箱 + EduWork 0.4.13 桌面端实际装载）。**Windows 未测试**：解释器按 PATH 与常见 conda 目录解析，外部二进制按 PATH 与 PATHEXT 解析（不再指向 macOS 固定路径），但未在 Windows 上实测，涉及 TeX、MATLAB、osqp 等外部环境的场景尤其如此。
+- **平台**：仅在 macOS（Apple Silicon）验证过，包括 DSH CLI 沙箱、EduWork 0.4.13 桌面端和 DSH `0.2.2-rc.3` 工具链。**Windows 未测试**：解释器按 PATH 与常见 conda 目录解析，外部二进制按 PATH 与 PATHEXT 解析（不再指向 macOS 固定路径），但未在 Windows 上实测，涉及 TeX、MATLAB、osqp 等外部环境的场景尤其如此。
 
 ## 持续集成
 
