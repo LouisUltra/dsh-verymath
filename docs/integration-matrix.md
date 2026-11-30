@@ -1,5 +1,8 @@
 # VeryMath → dsh-verymath 接入矩阵
 
+> **适用范围说明（2026-12-01 更新）**：本文件是 `2026-10` 规划社区独立包 `@louisultra/dsh-verymath`（纯 MIT 许可、轻量 16 技能）时的调研与取舍记录。
+> 在官方 `ECNU/EduWork` [PR #301](https://github.com/ECNU/EduWork/pull/301)（`@eduwork/dsh-verymath`）中，维护者于 `2026-12-01`（`7c88619b`）改为**按组件保留原始许可（MulanPSL-2.0 / MIT / GPL-3.0 / CC BY-SA 3.0）完整原样收录 10 个官方仓库共 30 个顶层技能**（含 `AI4Math-Sagemath-skill`、`AI4Math-Evolving`、`co-mathematician` 等）。请勿将下文的早期体积/暂缓结论套用到官方 PR #301 分支；最新双线状态以工作区 `STATUS/verymath.md` 为准。
+>
 > 本文件记录接入决策与**已实证**的事实，每条事实标注证据来源（命令/文件路径）。
 > 逆向分析阶段的多模型并行评审结论已合并进本文；原始评审材料存于开发机的 research/reports/（不随包分发）。
 

@@ -34,12 +34,13 @@ Per-capability detail for the remaining 12 (OCR post-review, QP, MILP, Lean, Sag
 
 ## Interface
 
-The plugin ships a browser half: a **「数学科研」 entry in the left sidebar** that
-opens a panel listing the 14 tools and how to reach each capability. The entry
-registers on the host's `sidebar.panellist` list slot and the panel on the
-layout's `main` keyed slot under the same id, so both DSH web and the EduWork
-desktop show it. Hosts without the client-plugin mechanism simply skip this half;
-tools and skills are unaffected.
+The plugin ships a browser half: a **「VeryMath 数学科研」 entry in the left sidebar** opening a four-tab interactive panel:
+- **Environment** — concurrently probes the local toolchain (Python 3, PyYAML, `latexmk`, `xelatex`, OSQP, SageMath, Lean 4) with copyable install hints and a Markdown report export;
+- **Glossary** — browses, searches, adds, edits (by `term_id`), and deletes terms atomically while sharing write locks and cache invalidation with chat tools, plus a coverage-gap checklist;
+- **Paper graph** — renders interactive clickable SVG theorem dependency graphs from `*_structure.json` artifacts with node statements, in/out degrees, hubs, and immediate relations;
+- **Skills** — lists the 16 bundled skills and their descriptions.
+
+The entry registers on the host's `sidebar.panellist` list slot and the panel on the layout's `main` keyed slot under the same id, so both DSH web and the EduWork desktop show it. Hosts without the client-plugin mechanism simply skip this half; tools and skills are unaffected.
 
 ## What it provides
 
@@ -127,6 +128,7 @@ npm run build         # tsc → lib/
 npm test              # vitest synthetic tests (no network)
 npm run test:runtime  # real DSH API probe (synthetic data, no model calls)
 npm run check         # all of the above
+npm run test:upstream # upstream math-glossary offline suite (requires sibling research/AI4Math-MathTool clone)
 ```
 
 See [`DEVELOPMENT.md`](DEVELOPMENT.md) for the full build, probe, upstream-test
