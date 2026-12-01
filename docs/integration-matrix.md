@@ -1,10 +1,9 @@
 # VeryMath → dsh-verymath 接入矩阵
 
 > **适用范围说明（2026-12-01 更新）**：本文件是 `2026-10` 规划社区独立包 `@louisultra/dsh-verymath`（纯 MIT 许可、轻量 16 技能）时的调研与取舍记录。
-> 在官方 `ECNU/EduWork` [PR #301](https://github.com/ECNU/EduWork/pull/301)（`@eduwork/dsh-verymath`）中，维护者于 `2026-12-01`（`7c88619b`）改为**按组件保留原始许可（MulanPSL-2.0 / MIT / GPL-3.0 / CC BY-SA 3.0）完整原样收录 10 个官方仓库共 30 个顶层技能**（含 `AI4Math-Sagemath-skill`、`AI4Math-Evolving`、`co-mathematician` 等）。请勿将下文的早期体积/暂缓结论套用到官方 PR #301 分支；最新双线状态以工作区 `STATUS/verymath.md` 为准。
+> 官方包 **`@eduwork/dsh-verymath@0.1.0`** 已通过 [PR #301](https://github.com/ECNU/EduWork/pull/301) 与 [PR #393](https://github.com/ECNU/EduWork/pull/393) 正式合入 `ECNU/EduWork` 主分支（`packages/dsh-verymath`），采用**按组件保留原始许可（MulanPSL-2.0 / MIT / GPL-3.0 / CC BY-SA 3.0）完整原样收录 10 个官方仓库共 30 个顶层技能**（含 `AI4Math-Sagemath-skill`、`AI4Math-Evolving`、`co-mathematician` 等）。下文仅反映纯 MIT 独立社区包的早期裁剪依据，切勿套用到官方内置包。
 >
 > 本文件记录接入决策与**已实证**的事实，每条事实标注证据来源（命令/文件路径）。
-> 逆向分析阶段的多模型并行评审结论已合并进本文；原始评审材料存于开发机的 research/reports/（不随包分发）。
 
 ## 已实证事实（2026-10-15 主线验证）
 
@@ -173,29 +172,25 @@ exit 3 契约断层、触发词弱化、tests/agents 元数据损失、.ruff_cac
 5. paper-to-skill/after-ocr/graph-theory 的优先级与体积
 6. matlab-runner 对无 MATLAB 学生的真实价值
 
-## 决策待定项（已收敛）
+## 决策收敛记录
 
-- [ ] SageMath：集成（隔离方式）/ 只留安装指引 / 完全不集成
-- [ ] 大体积 references 的分发模型（随包 / 按需下载 / 外部路径）
-- [ ] Optimization 六技能的批次划分（osqp 先行？）
-- [ ] Auto-Research 与我们已接入 paper-to-skill 的关系（issue #152 表格里 paper-to-skill 属论文阅读方向）
-
----
-> 决策均已收敛并落地；原始评审材料存于开发机 research/reports/（不随包）
-
+- [x] SageMath：独立社区包采用 TS 干净房间重写查询逻辑 + 外部 CC BY-SA 语料（不含 GPLv3 源码）；官方 `ECNU/EduWork` 包保留原始多许可证整仓收录
+- [x] 大体积 references 分发模型：独立社区包走外部路径（`~/.verymath/sagemath-corpus`，保持 ~1.3 MB 轻量包体）；官方包随包内置
+- [x] Optimization 子技能接入：独立社区包接入 `osqp-solver` + 修复后的 `mixed-integer-programming`；官方包完整收录全仓技能
+- [x] Auto-Research 关系：接入 `discover-math-problems`、`proof-blueprint-review`、`open-problem-research-pipeline` 三技能
 
 ---
+> 早期评审已全部收敛落地。
 
-## 最终状态（2026-10-15 完成轮）
 
-## 各项决策的最终处置
+---
 
-### 1. Sagemath（选定的路线：TS 干净重写）✅ 完成
-- `src/core/sage.ts`：干净房间实现评分契约（无 GPL 代码），语料独立于包（~/.verymath/sagemath-corpus，CC BY-SA）
+## 独立社区包落地方案（2026-10-15 收口）
+
+### 1. Sagemath（独立包路线：TS 干净重写）✅ 完成
+- `src/core/sage.ts`：干净房间实现评分契约（无 GPL 代码），语料独立于包（`~/.verymath/sagemath-corpus`，CC BY-SA 3.0）
 - `verymath_sage_check`（corpus+binary 双探测）+ `verymath_sage_search`（反幻觉查询）
-- 实测：3196 行 manifest 30ms 加载、搜索 25ms、真语料摘录；E2E 通过（corpus 可用、binary 缺失如实降级）
-- sage 二进制：miniforge 装至 ~/.verymath/miniforge，`conda create -n sage sage=10.9` 下载中（2-3GB）
-- E2E 证据：/tmp/e2e-sage.log（SAGE_TOOLS_VERIFIED）
+- 实测：3196 行 manifest 30ms 加载、搜索 25ms、真语料摘录；E2E 通过（corpus 可用、binary 支持 `~/.verymath/miniforge/envs/sage/bin/sage` 与 `VERYMATH_SAGE` 覆盖）
 
 ### 2. MATLAB（用户装 R2025b）✅ 完成
 - MathWorks 官方 matlab-mcp-server v0.14.0 → ~/matlab-mcp/，`--setup-matlab` 完成

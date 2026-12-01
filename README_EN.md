@@ -6,6 +6,8 @@
 
 `@louisultra/dsh-verymath` packages the VeryMath AI4Math skills and tools as a [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) plugin for [EduWork](https://github.com/ECNU/EduWork) and other DSH 0.2.x hosts. It addresses the first-phase scenarios of [ECNU/EduWork#152](https://github.com/ECNU/EduWork/issues/152).
 
+> **Official integration status**: The official multi-repository package **`@eduwork/dsh-verymath`** (preserving 10 official VeryMath repositories with 30 top-level skills and the bundled Sage reference corpus) has been merged into [`ECNU/EduWork`](https://github.com/ECNU/EduWork) `main` ([`packages/dsh-verymath`](https://github.com/ECNU/EduWork/tree/main/packages/dsh-verymath), [PR #301](https://github.com/ECNU/EduWork/pull/301) / [PR #393](https://github.com/ECNU/EduWork/pull/393)). This repository continues to maintain the lightweight, pure-MIT 16-skill standalone community package `@louisultra/dsh-verymath`.
+
 ## Quick start
 
 Once installed, say either of these in EduWork or any DSH 0.2.x host to see the capabilities directly:

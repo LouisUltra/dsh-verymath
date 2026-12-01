@@ -6,6 +6,8 @@
 
 `@louisultra/dsh-verymath` 把 [VeryMath](https://github.com/orgs/VeryMath/repositories) 的 AI4Math 技能与工具封装为 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness)插件，适用于 [EduWork](https://github.com/ECNU/EduWork) 及其他 DSH 0.2.x 宿主。对应 [ECNU/EduWork#152](https://github.com/ECNU/EduWork/issues/152) 的首批场景。
 
+> **官方收录状态**：完整保留 10 个 VeryMath 官方仓库（30 个顶层技能 + 内置 Sage 参考语料）的官方维护包 **`@eduwork/dsh-verymath`** 已合入 [`ECNU/EduWork`](https://github.com/ECNU/EduWork) 主分支（[`packages/dsh-verymath`](https://github.com/ECNU/EduWork/tree/main/packages/dsh-verymath)，[PR #301](https://github.com/ECNU/EduWork/pull/301) / [PR #393](https://github.com/ECNU/EduWork/pull/393)）。本仓库继续维护纯 MIT 许可、16 个改编技能的轻量独立社区包 `@louisultra/dsh-verymath`。
+
 ## 快速上手
 
 装好插件后，在 EduWork 或任意 DSH 0.2.x 宿主里直接说这两句，就能看到能力本身：

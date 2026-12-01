@@ -1,7 +1,6 @@
-# Glossary coverage gap self-audit
+# Glossary coverage gap self-audit (historical 0.4.0 audit record)
 
-Compared upstream `AI4Math-MathTool/skills/math-glossary/tests/test_glossary_tools.py` (19 tests, 607 lines)
-against the plugin's current TS suite (185 tests) and bundled scripts.
+> **Archived audit note**: Recorded during the `0.4.0` glossary test-coverage review (comparing upstream `AI4Math-MathTool/skills/math-glossary/tests/test_glossary_tools.py` — 19 tests, 607 lines — against the plugin's TypeScript suite and bundled scripts). For current test counts and status, see [`../DEVELOPMENT.md`](../DEVELOPMENT.md).
 
 ## Verified working right now (real execution)
 - All 5 bundled scripts pass `--help` (glossary_backup/export/build/enrich_examples/web).
