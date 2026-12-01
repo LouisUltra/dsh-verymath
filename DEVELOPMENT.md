@@ -14,8 +14,8 @@ built `lib/` tree.
 
 ## What `npm run check` covers
 
-The command runs type checking, a production build, **185 Vitest tests** in 14
-files, and **16 runtime probe checks**. The probe mounts the real
+The command runs type checking, a production build, **206 Vitest tests** in 16
+files, and **18 runtime probe checks**. The probe mounts the real
 `ctx.verymath` service, tool registry, skill registry and native executor. It
 executes the tools against a synthetic workspace, including glossary alias
 creation, correction by `term_id`, whole-batch rollback, path-alias cache
@@ -57,5 +57,5 @@ npm pack --dry-run --json
 
 The dry run must still contain `lib/index.js`, `lib/client.js`,
 `cordis.patch.yml`, all 16 `skills/*/SKILL.md` files, and the documentation
-listed above. The current `0.7.2` candidate is 279 entries; both the production
+listed above. The current `0.7.3` candidate is 281 entries; both the production
 and full development dependency trees audit clean with DSH `0.2.2-rc.3`.

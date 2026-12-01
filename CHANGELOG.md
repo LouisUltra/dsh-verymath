@@ -3,6 +3,23 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.3] - 2026-12-02
+
+### Fixed
+
+- Hardened `withinWorkspace` to reject blank/root candidates and dangling symlinks, and canonicalized workspace roots via `realpath` before resolving `修改记录.md` journal paths (fixes macOS `/var/folders` -> `/private/var/folders` mismatch).
+- Injected `PYTHONDONTWRITEBYTECODE=1` into all spawned Python subprocesses (runtime and environment probes) so bundled skill directories never accumulate `__pycache__/*.pyc`.
+- Routed `verymath_osqp_solve` output writes through `ctx.fs.writeText` with session `sandboxPolicy` instead of passing `--output` to Python, and rejected output paths that resolve to the input problem file.
+- Made `verymath_lean_detect_sorry` raise `VERYMATH_IO` when the target `.lean` file is missing or cannot be scanned, instead of reporting `clean: true`.
+- Deduplicated repeated dependencies and external reference edges in `computeTopology`, `focusClosure`, `renderMermaid`, and `graphLayout`; switched `mermaidId` to injective UTF-16 encoding and removed the duplicate external-ref rendering pass.
+- Added `@deepseek-ai/dsh-sandbox` confinement for `runGlossaryScript` under `sandboxPolicy` (rejecting `read-only`, failing closed without a process sandbox, blocking `glossary_web.py` case-insensitively), and cleared failed Python probes so later retries succeed.
+- Hardened executable discovery (`statSync().isFile()` + Windows Conda paths), `listWorkstreams` path-traversal rejection, `parsePaperStructure` entity validation, `verymath_research_gate` workspace resolution, and `verymath_beamer_check` missing-style hints.
+- Updated the browser panel and HTTP routes with explicit workspace selection (`/api/verymath/workspaces`, 400 on unselected workspace), multi-example glossary editing and `修改记录.md` journaling, multi-batch paper graph merging with external reference nodes, and copy timer cleanup.
+
+### Notes
+
+- Kept the pure-MIT 16-skill layout and external SageMath corpus contract intact (no GPL-3.0 or CC BY-SA files bundled).
+
 ## [0.7.2] - 2026-11-23
 
 ### Fixed

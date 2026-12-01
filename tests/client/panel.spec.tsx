@@ -102,6 +102,7 @@ const SKILLS_BODY = {
 
 function mockFetch(overrides: Record<string, unknown> = {}): ReturnType<typeof vi.fn> {
   const table: Record<string, unknown> = {
+    '/api/verymath/workspaces': { workspaces: [] },
     '/api/verymath/env': ENV_BODY,
     '/api/verymath/glossaries': { glossaries: [{ path: 'glossary/glossary.json', terms: 3, updatedAt: '2026-01-01' }] },
     '/api/verymath/glossary': GLOSSARY_BODY,
@@ -315,5 +316,29 @@ describe('panel renders', () => {
     await waitFor(() => expect(screen.getByText('读不到数据')).toBeTruthy())
     expect(screen.getByText('boom from the host')).toBeTruthy()
     expect(screen.getByRole('button', { name: '重试' })).toBeTruthy()
+  })
+
+  it('preserves every example when only the source changes, and sends explicit empty fields', async () => {
+    const examples = [{ en: 'first', cn: '一' }, { en: 'second', cn: '二' }]
+    mockFetch({ '/api/verymath/glossary': { ...GLOSSARY_BODY, terms: [{ ...GLOSSARY_BODY.terms[0], examples, source: 'original' }] } })
+    render(React.createElement(loadPanel()))
+    fireEvent.click(screen.getByRole('button', { name: '术语库' }))
+    const search = await screen.findByPlaceholderText(/查术语/)
+    fireEvent.change(search, { target: { value: 'manifold' } })
+    fireEvent.click((await screen.findAllByRole('button', { name: '编辑' }))[0]!)
+    expect((screen.getByLabelText('例句 2 英文') as HTMLInputElement).value).toBe('second')
+    fireEvent.change(screen.getByLabelText('来源（可选）'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('子领域（逗号分隔）'), { target: { value: '代数拓扑，微分几何' } })
+    fireEvent.click(screen.getByRole('button', { name: '添加例句' }))
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() => {
+      const call = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'POST')
+      expect(call).toBeDefined()
+      expect(JSON.parse(String(call![1]!.body)).terms[0]).toMatchObject({
+        examples,
+        source: '',
+        field: ['代数拓扑', '微分几何'],
+      })
+    })
   })
 })

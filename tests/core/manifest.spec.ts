@@ -15,6 +15,7 @@ const manifest = JSON.parse(
 const dshPeers = [
   '@deepseek-ai/dsh-fs',
   '@deepseek-ai/dsh-llm',
+  '@deepseek-ai/dsh-sandbox',
   '@deepseek-ai/dsh-skill',
   '@deepseek-ai/dsh-tools',
 ] as const

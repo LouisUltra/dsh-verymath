@@ -1,6 +1,6 @@
 {
   "name": "@louisultra/dsh-verymath",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": "VeryMath capabilities for DSH: 16 bundled math skills and 14 tools covering paper reading, bilingual glossary, writing, Beamer, optimization, computation, Lean formalization, research workflows, Sage doc lookup and MATLAB. Community plugin for issue ECNU/EduWork#152.",
   "type": "module",
   "main": "lib/index.js",
@@ -60,6 +60,7 @@
     "@deepseek-ai/cordis": ">=4.0.5 <4.2.0",
     "@deepseek-ai/dsh-fs": ">=0.2.1-rc.5 <0.3.0-0 || >=0.2.2-rc.1 <0.2.3-0",
     "@deepseek-ai/dsh-llm": ">=0.2.1-rc.5 <0.3.0-0 || >=0.2.2-rc.1 <0.2.3-0",
+    "@deepseek-ai/dsh-sandbox": ">=0.2.1-rc.5 <0.3.0-0 || >=0.2.2-rc.1 <0.2.3-0",
     "@deepseek-ai/dsh-skill": ">=0.2.1-rc.5 <0.3.0-0 || >=0.2.2-rc.1 <0.2.3-0",
     "@deepseek-ai/dsh-tools": ">=0.2.1-rc.5 <0.3.0-0 || >=0.2.2-rc.1 <0.2.3-0",
     "@deepseek-ai/schemastery": ">=3.18.5 <3.19.0 || 3.19.0"
@@ -69,6 +70,7 @@
     "@deepseek-ai/dsh-fs": "0.2.2-rc.3",
     "@deepseek-ai/dsh-fs-local": "0.2.2-rc.3",
     "@deepseek-ai/dsh-llm": "0.2.2-rc.3",
+    "@deepseek-ai/dsh-sandbox": "0.2.2-rc.3",
     "@deepseek-ai/dsh-scope": "0.2.2-rc.3",
     "@deepseek-ai/dsh-skill": "0.2.2-rc.3",
     "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.3",
@@ -111,6 +113,6 @@
   },
   "license": "MIT",
   "dependencies": {
-    "js-yaml": "^4.3.2"
+    "js-yaml": "4.3.2"
   }
 }

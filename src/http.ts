@@ -20,21 +20,25 @@
  *
  * @module @louisultra/dsh-verymath/http
  */
-import { readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, resolve, sep } from 'node:path'
+import { lstat, readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative as relativePath, resolve, sep } from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
   computeTopology,
   focusClosure,
   mergeBatches,
+  mergeStructures,
   parseGlossary,
+  parsePaperBatch,
   parsePaperStructure,
   queryGlossary,
+  recordGlossaryChanges,
   deleteTerm,
   resolveExecutable,
   resolvePythonExecutable,
   resolveSageExecutable,
+  stripUncertain,
   upsertTerms,
   validateGlossaryInvariants,
   VeryMathError,
@@ -57,7 +61,8 @@ export interface ConnectionLike {
 /** What the routes need from the host context. */
 export interface HttpContext {
   /** Workspace root the panel browses (the session/agent cwd). */
-  readonly workspace: () => string
+  readonly workspace: (request: Request) => string
+  readonly workspaces?: () => Array<{ id: string; path: string }>
   /** Host logger; absent in some hosts. */
   readonly log?: (message: string) => void
   /**
@@ -77,6 +82,7 @@ export interface HttpContext {
    * instead of running a second resolver with different inputs.
    */
   readonly resolvePythonExecutable?: () => string | undefined
+  readonly resolvePython?: () => Promise<string | undefined>
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' } as const
@@ -90,9 +96,13 @@ const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' } as co
  * swap atomic on the same filesystem.
  */
 async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
+  await writeTextAtomic(path, JSON.stringify(value, null, 2) + '\n')
+}
+
+async function writeTextAtomic(path: string, text: string): Promise<void> {
   const temp = `${path}.verymath-tmp-${process.pid}-${Date.now()}`
   try {
-    await writeFile(temp, JSON.stringify(value, null, 2) + '\n', 'utf8')
+    await writeFile(temp, text, 'utf8')
     await rename(temp, path)
   } catch (error) {
     // A failed rename (permissions, cross-device) must not leave the temp file
@@ -127,24 +137,35 @@ function safeUrl(request: Request): URL | undefined {
  *     A path that does not exist yet (a new glossary) is compared lexically, since
  *     there is nothing to resolve.
  */
+function isStrictlyInsideWorkspace(root: string, target: string): boolean {
+  const rel = relativePath(
+    process.platform === 'win32' ? root.toLowerCase() : root,
+    process.platform === 'win32' ? target.toLowerCase() : target,
+  )
+  return rel.length > 0 && rel !== '.' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
+}
+
 async function withinWorkspace(workspace: string, candidate: string): Promise<string | undefined> {
+  if (candidate.trim().length === 0) return undefined
   const root = await realpath(resolve(workspace)).catch(() => resolve(workspace))
   const absolute = resolve(root, candidate)
-  if (absolute !== root && !absolute.startsWith(`${root}${sep}`)) return undefined
+  if (!isStrictlyInsideWorkspace(root, absolute)) return undefined
 
   // Resolve the deepest **existing** ancestor and re-append the missing segments.
   // Checking only the full path let `ws/linkdir/new.json` through when `linkdir` is
   // a symlink to somewhere outside: the file does not exist yet, so `realpath`
-  // failed and the lexical check was all that ran.
+  // failed and the lexical check was all that ran. Also reject dangling symlinks.
   const missing: string[] = []
   let probe = absolute
   for (;;) {
     const resolved = await realpath(probe).catch(() => undefined)
     if (resolved !== undefined) {
       const full = missing.length === 0 ? resolved : join(resolved, ...missing.reverse())
-      if (full !== root && !full.startsWith(`${root}${sep}`)) return undefined
+      if (!isStrictlyInsideWorkspace(root, full)) return undefined
       return full
     }
+    const entry = await lstat(probe).catch(() => undefined)
+    if (entry?.isSymbolicLink()) return undefined
     const parent = dirname(probe)
     if (parent === probe) return undefined
     missing.push(basename(probe))
@@ -165,7 +186,10 @@ function run(executable: string, args: readonly string[], timeoutMs = 8_000): Pr
       resolvePromise(value)
     }
     try {
-      child = spawn(executable, [...args], { stdio: ['ignore', 'pipe', 'pipe'] })
+      child = spawn(executable, [...args], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
+      })
     } catch {
       settle({ ok: false, stdout: '', stderr: 'failed to spawn' })
       return
@@ -219,7 +243,9 @@ async function probeEnvironment(svc?: HttpContext): Promise<ProbeRow[]> {
     return await check(executable, args, timeoutMs)
   }
 
-  const pythonExecutable = svc?.resolvePythonExecutable?.() ?? resolvePythonExecutable()
+  // A Windows Store alias may exist but fail to execute. Share the runtime's
+  // successful probe instead of treating the first path match as usable.
+  const pythonExecutable = svc?.resolvePython ? await svc.resolvePython() : svc?.resolvePythonExecutable?.() ?? resolvePythonExecutable()
   const pythonProbe = pythonExecutable === undefined
     ? Promise.resolve({ ok: false, stdout: '', stderr: 'not found' })
     : check(pythonExecutable, ['--version'], 5_000)
@@ -361,7 +387,7 @@ async function findGlossaries(workspace: string): Promise<Array<{ path: string, 
         const terms = parseGlossary(JSON.parse(raw))
         validateGlossaryInvariants(terms)
         const info = await stat(path)
-        found.push({ path: path.slice(workspace.length + 1), terms: terms.length, updatedAt: new Date(info.mtimeMs).toISOString().slice(0, 10) })
+        found.push({ path: relativePath(workspace, path).split(sep).join('/'), terms: terms.length, updatedAt: new Date(info.mtimeMs).toISOString().slice(0, 10) })
       } catch {
         // A file named *glossary* that does not parse is not a glossary; skip it.
       }
@@ -396,9 +422,9 @@ async function findStructures(workspace: string): Promise<Array<{ path: string, 
       if (!entry.isFile() || !entry.name.endsWith('.json')) continue
       if (!/_structure/i.test(entry.name)) continue
       try {
-        const structure = parsePaperStructure(JSON.parse(await readFile(path, 'utf8')))
+        const structure = parsePaperStructure(JSON.parse(await readFile(path, 'utf8')), { deferDependencyCheck: true })
         found.push({
-          path: path.slice(workspace.length + 1),
+          path: relativePath(workspace, path).split(sep).join('/'),
           title: structure.paper.title,
           entities: structure.entities?.length ?? 0,
         })
@@ -433,7 +459,8 @@ function graphLayout(structure: Parameters<typeof computeTopology>[0]): {
   const nodeH = 38
   const gapX = 26
   const gapY = 40
-  const widest = Math.max(...levels.map(level => level.length), 1)
+  const external = [...new Set(entities.flatMap(entity => entity.external_refs ?? []))]
+  const widest = Math.max(...levels.map(level => level.length), external.length, 1)
   const width = Math.max(380, widest * (nodeW + gapX) + gapX)
   const nodes: ReturnType<typeof graphLayout>['nodes'] = []
   let y = 18
@@ -466,20 +493,35 @@ function graphLayout(structure: Parameters<typeof computeTopology>[0]): {
       statement: entity.statement,
     })
   }
+  external.forEach((ref, index) => nodes.push({
+    id: `EXT:${ref}`, label: ref, type: 'EXTERNAL', x: gapX + index * (nodeW + gapX), y,
+    width: nodeW, height: nodeH, shared: false,
+    inDegree: entities.filter(entity => entity.external_refs?.includes(ref)).length, outDegree: 0,
+    supportsMainTheorem: false, statement: `外部文献：${ref}`,
+  }))
+  if (external.length > 0) y += nodeH + gapY
   const edges: ReturnType<typeof graphLayout>['edges'] = []
+  const seenEdges = new Set<string>()
+  const pushEdge = (from: string, to: string, uncertain: boolean, externalEdge: boolean): void => {
+    const key = `${from}\0${to}`
+    if (seenEdges.has(key)) return
+    seenEdges.add(key)
+    edges.push({ from, to, uncertain, external: externalEdge })
+  }
   for (const entity of entities) {
     if (!position.has(entity.label)) continue
-    for (const dependency of entity.dependencies ?? []) {
+    for (const raw of entity.dependencies ?? []) {
+      const dependency = stripUncertain(raw)
       if (!position.has(dependency)) continue
-      edges.push({ from: entity.label, to: dependency, uncertain: false, external: false })
+      pushEdge(entity.label, dependency, false, false)
     }
     for (const dependency of entity.uncertain_dependencies ?? []) {
-      const target = dependency.split(' [')[0]?.trim() ?? ''
+      const target = stripUncertain(dependency)
       if (!position.has(target)) continue
-      edges.push({ from: entity.label, to: target, uncertain: true, external: false })
+      pushEdge(entity.label, target, true, false)
     }
     for (const ref of entity.external_refs ?? []) {
-      edges.push({ from: entity.label, to: `EXT:${ref}`, uncertain: false, external: true })
+      pushEdge(entity.label, `EXT:${ref}`, false, true)
     }
   }
   return { nodes, edges, width, height: Math.max(180, y + 10) }
@@ -493,6 +535,7 @@ function graphLayout(structure: Parameters<typeof computeTopology>[0]): {
 export function registerHttp(ctx: HttpContext, connection: ConnectionLike | undefined): boolean {
   const register = connection?.fetch?.register
   if (typeof register !== 'function') return false
+  register({ path: '/api/verymath/workspaces', methods: ['GET'], requestBody: 'buffered', fetch: async () => json({ workspaces: ctx.workspaces?.() ?? [] }) })
 
   /**
    * Serialize read-modify-write cycles per document. Without this two panel
@@ -504,7 +547,8 @@ export function registerHttp(ctx: HttpContext, connection: ConnectionLike | unde
   const writeLock = <T>(key: string, task: () => Promise<T>): Promise<T> =>
     ctx.withWrite !== undefined ? ctx.withWrite(key, task) : withWrite(key, task)
 
-  const withWrite = async <T>(key: string, task: () => Promise<T>): Promise<T> => {
+  const withWrite = async <T>(rawKey: string, task: () => Promise<T>): Promise<T> => {
+    const key = process.platform === 'win32' ? resolve(rawKey).toLowerCase() : resolve(rawKey)
     const previous = writeChains.get(key) ?? Promise.resolve()
     const run = previous.then(task, task)
     const chained = run.then(() => undefined, () => undefined)
@@ -528,15 +572,54 @@ export function registerHttp(ctx: HttpContext, connection: ConnectionLike | unde
     }
   }
 
+  /**
+   * Resolve the caller's selected workspace, returning a 400 client error when no
+   * workspace is selected (or an unknown id was supplied) rather than logging a 500.
+   */
+  const requireWorkspace = (request: Request): { workspace: string } | { error: Response } => {
+    try {
+      return { workspace: ctx.workspace(request) }
+    } catch (error) {
+      return { error: json({ error: error instanceof Error ? error.message : String(error) }, 400) }
+    }
+  }
+
+  /**
+   * Build workspace-confined journal I/O against the canonicalized workspace root.
+   * Comparing a `realpath`-resolved document path against an un-canonicalized
+   * workspace string (such as macOS `/var/folders` -> `/private/var/folders`, or a
+   * symlinked project directory) produces a mismatched `..` count in `relativePath`
+   * and falsely trips `withinWorkspace`.
+   */
+  const journalIo = (workspace: string) => {
+    const resolveJournalPath = async (journalPath: string): Promise<string> => {
+      const root = await realpath(resolve(workspace)).catch(() => resolve(workspace))
+      const safe = await withinWorkspace(root, relativePath(root, journalPath))
+      if (safe === undefined) throw new Error('journal escapes workspace')
+      return safe
+    }
+    return {
+      withLock: writeLock,
+      read: async (journalPath: string) => readFile(await resolveJournalPath(journalPath), 'utf8'),
+      write: async (journalPath: string, text: string) => writeTextAtomic(await resolveJournalPath(journalPath), text),
+    }
+  }
+
   // Environment readiness: what works right now, and what to install otherwise.
   register({
     path: '/api/verymath/env',
     methods: ['GET'],
     requestBody: 'buffered',
-    fetch: guard(async () => {
+    fetch: guard(async (request) => {
       const rows = await probeEnvironment(ctx)
       const ready = rows.filter(row => row.state === 'ready').length
-      return json({ rows, ready, total: rows.length, workspace: ctx.workspace() })
+      // Machine-level probes must also work before a workspace is selected.
+      const workspaces = ctx.workspaces?.()
+      const selected = safeUrl(request)?.searchParams.get('workspace')
+      const workspace = workspaces
+        ? (workspaces.find(row => row.id === selected) ?? (workspaces.length === 1 ? workspaces[0] : undefined))?.path ?? ''
+        : (() => { const resolved = requireWorkspace(request); return 'workspace' in resolved ? resolved.workspace : '' })()
+      return json({ rows, ready, total: rows.length, workspace })
     }),
   })
 
@@ -546,7 +629,11 @@ export function registerHttp(ctx: HttpContext, connection: ConnectionLike | unde
     path: '/api/verymath/glossaries',
     methods: ['GET'],
     requestBody: 'buffered',
-    fetch: guard(async () => json({ glossaries: await findGlossaries(ctx.workspace()) })),
+    fetch: guard(async (request) => {
+      const ws = requireWorkspace(request)
+      if ('error' in ws) return ws.error
+      return json({ glossaries: await findGlossaries(ws.workspace) })
+    }),
   })
 
   // Query one glossary. `path` is workspace-relative and confined to it.
@@ -557,9 +644,11 @@ export function registerHttp(ctx: HttpContext, connection: ConnectionLike | unde
     fetch: guard(async (request) => {
       const url = safeUrl(request)
       if (url === undefined) return json({ error: 'invalid request url' }, 400)
+      const ws = requireWorkspace(request)
+      if ('error' in ws) return ws.error
       const relative = url.searchParams.get('path') ?? ''
       const query = (url.searchParams.get('q') ?? '').trim()
-      const absolute = await withinWorkspace(ctx.workspace(), relative)
+      const absolute = await withinWorkspace(ws.workspace, relative)
       if (absolute === undefined) return json({ error: 'path escapes the workspace' }, 400)
 
       let terms: GlossaryTerm[]
@@ -586,14 +675,18 @@ export function registerHttp(ctx: HttpContext, connection: ConnectionLike | unde
           ...(hit.term.pos !== undefined ? { pos: hit.term.pos } : {}),
           ...(hit.term.field !== undefined ? { field: hit.term.field } : {}),
           ...(hit.term.source !== undefined ? { source: hit.term.source } : {}),
-          ...(hit.term.examples !== undefined ? { examples: hit.term.examples.slice(0, 2) } : {}),
+          ...(hit.term.examples !== undefined ? { examples: hit.term.examples } : {}),
           updatedAt: hit.term.updated_at,
         })),
       })
     }),
   })
 
-  const listStructures = guard(async () => json({ structures: await findStructures(ctx.workspace()) }))
+  const listStructures = guard(async (request) => {
+    const ws = requireWorkspace(request)
+    if ('error' in ws) return ws.error
+    return json({ structures: await findStructures(ws.workspace) })
+  })
   register({ path: '/api/verymath/structures', methods: ['GET'], requestBody: 'buffered', fetch: listStructures })
 
   // Dependency graph of one structure artifact: topology digest + inline SVG.
@@ -604,14 +697,24 @@ export function registerHttp(ctx: HttpContext, connection: ConnectionLike | unde
     fetch: guard(async (request) => {
       const url = safeUrl(request)
       if (url === undefined) return json({ error: 'invalid request url' }, 400)
-      const relative = url.searchParams.get('path') ?? ''
+      const ws = requireWorkspace(request)
+      if ('error' in ws) return ws.error
+      const paths = url.searchParams.getAll('path')
       const focus = (url.searchParams.get('focus') ?? '').trim()
-      const absolute = await withinWorkspace(ctx.workspace(), relative)
-      if (absolute === undefined) return json({ error: 'path escapes the workspace' }, 400)
+      if (paths.length === 0 || paths.length > 50) return json({ error: 'select 1–50 structure batches from the same paper' }, 400)
 
       let structure
       try {
-        structure = parsePaperStructure(JSON.parse(await readFile(absolute, 'utf8')))
+        const batches = []
+        for (const path of [...new Set(paths)]) {
+          const absolute = await withinWorkspace(ws.workspace, path)
+          if (absolute === undefined) return json({ error: 'path escapes the workspace' }, 400)
+          batches.push(parsePaperStructure(JSON.parse(await readFile(absolute, 'utf8')), { deferDependencyCheck: true }))
+        }
+        if (new Set(batches.map(batch => batch.paper.title.trim())).size > 1) return json({ error: 'selected batches belong to different papers' }, 400)
+        structure = mergeStructures(parsePaperBatch(batches))
+        // A partial batch may refer to a not-yet-selected batch. Do not silently drop its edges.
+        structure = parsePaperStructure(structure)
       } catch (error) {
         return json({ error: `not a valid structure artifact: ${error instanceof Error ? error.message : String(error)}` }, 400)
       }
@@ -712,8 +815,10 @@ export function registerHttp(ctx: HttpContext, connection: ConnectionLike | unde
     fetch: guard(async (request) => {
       const body = await readBody(request)
       if ('error' in body) return json({ error: body.error }, 400)
+      const ws = requireWorkspace(request)
+      if ('error' in ws) return ws.error
       const relative = typeof body.body.path === 'string' ? body.body.path : ''
-      const absolute = await withinWorkspace(ctx.workspace(), relative)
+      const absolute = await withinWorkspace(ws.workspace, relative)
       if (absolute === undefined) return json({ error: 'path escapes the workspace' }, 400)
       const requests = Array.isArray(body.body.terms) ? body.body.terms : []
       if (requests.length === 0) return json({ error: 'terms must be a non-empty array' }, 400)
@@ -730,10 +835,12 @@ export function registerHttp(ctx: HttpContext, connection: ConnectionLike | unde
           return json({ error: error instanceof Error ? error.message : String(error) }, 400)
         }
         await writeJsonAtomic(absolute, result.document)
+        const warnings = await recordGlossaryChanges(absolute, loaded.terms, result.document, journalIo(ws.workspace))
         // The chat tool reads through this cache; leaving it means the panel edit is
         // invisible to the agent until something else touches the file.
         ctx.invalidateGlossaryCache?.()
         return json({
+          warnings,
           added: [...result.added],
           updated: [...result.updated],
           stats: glossaryStats(result.document),
@@ -750,9 +857,11 @@ export function registerHttp(ctx: HttpContext, connection: ConnectionLike | unde
     fetch: guard(async (request) => {
       const body = await readBody(request)
       if ('error' in body) return json({ error: body.error }, 400)
+      const ws = requireWorkspace(request)
+      if ('error' in ws) return ws.error
       const relative = typeof body.body.path === 'string' ? body.body.path : ''
       const termId = typeof body.body.term_id === 'string' ? body.body.term_id : ''
-      const absolute = await withinWorkspace(ctx.workspace(), relative)
+      const absolute = await withinWorkspace(ws.workspace, relative)
       if (absolute === undefined) return json({ error: 'path escapes the workspace' }, 400)
       if (termId.length === 0) return json({ error: 'term_id is required' }, 400)
 
@@ -762,10 +871,11 @@ export function registerHttp(ctx: HttpContext, connection: ConnectionLike | unde
         const result = deleteTerm(loaded.terms, termId)
         if (!result.removed) return json({ error: `no term with term_id ${JSON.stringify(termId)}` }, 404)
         await writeJsonAtomic(absolute, result.document)
+        const warnings = await recordGlossaryChanges(absolute, loaded.terms, result.document, journalIo(ws.workspace))
         // The chat tool reads through this cache; leaving it means the panel edit is
         // invisible to the agent until something else touches the file.
         ctx.invalidateGlossaryCache?.()
-        return json({ removed: termId, stats: glossaryStats(result.document), document: result.document })
+        return json({ warnings, removed: termId, stats: glossaryStats(result.document), document: result.document })
       })
     }),
   })

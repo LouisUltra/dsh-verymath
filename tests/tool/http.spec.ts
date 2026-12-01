@@ -352,13 +352,16 @@ describe('panel routes', () => {
       terms: [{ term_id: 'manifold', en: 'manifold', cn: '流形（几何）' }],
     })
     expect(result.status).toBe(200)
-    expect(lockCalls).toHaveLength(1)
+    expect(lockCalls).toHaveLength(2)
     expect(lockCalls[0]).toContain('glossary.json')
+    expect(lockCalls[1]).toContain('修改记录.md')
     expect(invalidations).toBe(1)
 
     const removed = await callPost(routes, '/api/verymath/glossary/delete', { path: 'glossary.json', term_id: 'manifold' })
     expect(removed.status).toBe(200)
-    expect(lockCalls).toHaveLength(2)
+    expect(lockCalls).toHaveLength(4)
+    expect(lockCalls[2]).toContain('glossary.json')
+    expect(lockCalls[3]).toContain('修改记录.md')
     expect(invalidations).toBe(2)
   })
 
