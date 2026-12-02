@@ -278,7 +278,7 @@ describe('panel renders', () => {
     await waitFor(() => expect(screen.getByText('流形')).toBeTruthy())
 
     const remove = screen.getAllByRole('button', { name: '删除' })[0]!
-    expect(remove.style.color).toBe('rgb(220, 38, 38)')
+    expect(remove.style.color).toMatch(/--dsw-alias-state-error-primary|#dc2626|rgb\(220, 38, 38\)/)
   })
 
   it('renders the dependency graph and shows a node on click', async () => {
@@ -287,14 +287,36 @@ describe('panel renders', () => {
     fireEvent.click(screen.getByRole('button', { name: '论文图' }))
 
     await waitFor(() => expect(screen.getByText('复现顺序（自底向上）')).toBeTruthy())
-    const svg = document.querySelector('svg')
+    const svg = document.querySelector('svg[data-verymath-dag]')
     expect(svg).toBeTruthy()
     expect(screen.getAllByText('Lemma 1').length).toBeGreaterThan(0)
 
-    // Clicking a node opens its detail card with statement and degree.
-    fireEvent.click(screen.getAllByText('Theorem 1')[0])
+    // Zoom controls are available and toggle cleanly.
+    const zoom135 = screen.getByRole('button', { name: '135%' })
+    fireEvent.click(zoom135)
+    expect(svg?.getAttribute('width')).toBe('540')
+    fireEvent.click(screen.getByRole('button', { name: '适应' }))
+
+    // Clicking a node opens its detail card with statement, degree, and lineage summary.
+    fireEvent.click(screen.getAllByText('Theorem 1')[0]!)
     await waitFor(() => expect(screen.getByText('主定理陈述')).toBeTruthy())
     expect(screen.getByText(/被引用 0 · 依赖 1/)).toBeTruthy()
+    expect(screen.getByText(/前置依赖 1 项/)).toBeTruthy()
+
+    // Clicking a direct dependency chip jumps selection to Lemma 1.
+    fireEvent.click(screen.getByRole('button', { name: '依赖 Lemma 1' }))
+    await waitFor(() => expect(screen.getByText('辅助引理')).toBeTruthy())
+    expect(screen.getByText(/后续支撑 1 项/)).toBeTruthy()
+  })
+
+  it('uses EduWork --dsw-* theme tokens and provides batch missing-command copy', async () => {
+    const Panel = loadPanel()
+    const { container } = render(React.createElement(Panel))
+    await waitFor(() => expect(screen.getByText('5/7')).toBeTruthy())
+    const styleEl = container.querySelector('style[data-verymath-styles]')
+    expect(styleEl?.textContent).toContain('--dsw-alias-label-primary')
+    expect(styleEl?.textContent).toContain('--dsw-alias-brand-primary')
+    expect(screen.getByRole('button', { name: '复制缺失安装命令' })).toBeTruthy()
   })
 
   it('lists bundled skills', async () => {
