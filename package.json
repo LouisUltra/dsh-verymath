@@ -51,7 +51,7 @@
     "test": "vitest run",
     "test:runtime": "node scripts/probe-runtime.mjs",
     "check": "npm run typecheck && npm run build && npm test && npm run test:runtime",
-    "test:upstream": "python3 -m unittest discover -s ../../research/AI4Math-MathTool/skills/math-glossary/tests"
+    "test:upstream": "node -e \"import('node:fs').then(async ({existsSync})=>{const dir='../../research/AI4Math-MathTool/skills/math-glossary/tests';if(!existsSync(dir)){console.log('skip: upstream math-glossary tests not present at '+dir);return;}const {execFileSync}=await import('node:child_process');execFileSync('python3',['-m','unittest','discover','-s',dir],{stdio:'inherit'});})\""
   },
   "engines": {
     "node": ">=24.22.1"

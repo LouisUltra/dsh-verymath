@@ -455,13 +455,13 @@ function graphLayout(structure: Parameters<typeof computeTopology>[0]): {
   const { entities } = mergeBatches(structure)
   const topology = computeTopology(structure)
   const levels = topology.bottomUpLevels.length > 0 ? topology.bottomUpLevels : [entities.map(entity => entity.label)]
-  const nodeW = 176
-  const nodeH = 38
-  const gapX = 26
-  const gapY = 40
+  const nodeW = 224
+  const nodeH = 60
+  const gapX = 36
+  const gapY = 46
   const external = [...new Set(entities.flatMap(entity => entity.external_refs ?? []))]
   const widest = Math.max(...levels.map(level => level.length), external.length, 1)
-  const width = Math.max(380, widest * (nodeW + gapX) + gapX)
+  const width = Math.max(460, widest * (nodeW + gapX) + gapX)
   const nodes: ReturnType<typeof graphLayout>['nodes'] = []
   let y = 18
   const position = new Map<string, { x: number, y: number }>()

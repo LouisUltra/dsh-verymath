@@ -115,7 +115,7 @@ function mockFetch(overrides: Record<string, unknown> = {}): ReturnType<typeof v
     const url = String(input)
     const base = url.split('?')[0] ?? url
     // A POST write echoes the patch it applied, which is enough for the panel.
-    if (init !== undefined) return new Response(JSON.stringify({ added: [], updated: ['manifold'], stats: GLOSSARY_BODY.stats }), { status: 200 })
+    if ((init as RequestInit | undefined)?.method === 'POST') return new Response(JSON.stringify({ added: [], updated: ['manifold'], stats: GLOSSARY_BODY.stats }), { status: 200 })
     const body = table[base]
     if (body === undefined) return new Response(JSON.stringify({ error: `no mock for ${base}` }), { status: 404 })
     return new Response(JSON.stringify(body), { status: 200 })
@@ -140,8 +140,11 @@ describe('panel renders', () => {
 
     expect(screen.getByText('VeryMath 数学科研')).toBeTruthy()
     for (const tab of ['环境', '术语库', '论文图', '技能']) {
-      expect(screen.getByRole('button', { name: tab })).toBeTruthy()
+      expect(screen.getByRole('tab', { name: tab })).toBeTruthy()
     }
+    expect(screen.getByRole('tab', { name: '环境' }).getAttribute('aria-selected')).toBe('true')
+    // Workspace bar stays hidden when <= 1 workspace is open.
+    expect(screen.queryByLabelText('VeryMath 工作区')).toBeNull()
     await waitFor(() => expect(screen.getByText('5/7')).toBeTruthy())
     expect(screen.getByText(/\/tmp\/demo-workspace/)).toBeTruthy()
     expect(screen.getByText('Python 3.14.7')).toBeTruthy()
@@ -153,7 +156,7 @@ describe('panel renders', () => {
   it('switches to the glossary tab and shows stats, gaps and terms', async () => {
     const Panel = loadPanel()
     render(React.createElement(Panel))
-    fireEvent.click(screen.getByRole('button', { name: '术语库' }))
+    fireEvent.click(screen.getByRole('tab', { name: '术语库' }))
 
     await waitFor(() => expect(screen.getByText('glossary/glossary.json（3 条）')).toBeTruthy())
     // Stats strip.
@@ -176,7 +179,7 @@ describe('panel renders', () => {
   it('opens the editor for a term and for a new one', async () => {
     const Panel = loadPanel()
     render(React.createElement(Panel))
-    fireEvent.click(screen.getByRole('button', { name: '术语库' }))
+    fireEvent.click(screen.getByRole('tab', { name: '术语库' }))
     const search = await screen.findByPlaceholderText(/查术语/)
     fireEvent.change(search, { target: { value: 'manifold' } })
     await waitFor(() => expect(screen.getByText('流形')).toBeTruthy())
@@ -199,7 +202,7 @@ describe('panel renders', () => {
   it('posts an edit to the write route', async () => {
     const Panel = loadPanel()
     render(React.createElement(Panel))
-    fireEvent.click(screen.getByRole('button', { name: '术语库' }))
+    fireEvent.click(screen.getByRole('tab', { name: '术语库' }))
     const search = await screen.findByPlaceholderText(/查术语/)
     fireEvent.change(search, { target: { value: 'manifold' } })
     await waitFor(() => expect(screen.getByText('流形')).toBeTruthy())
@@ -224,7 +227,7 @@ describe('panel renders', () => {
     // so opening another row's editor must close the first (and vice versa for 新增).
     const Panel = loadPanel()
     render(React.createElement(Panel))
-    fireEvent.click(screen.getByRole('button', { name: '术语库' }))
+    fireEvent.click(screen.getByRole('tab', { name: '术语库' }))
     const search = await screen.findByPlaceholderText(/查术语/)
     fireEvent.change(search, { target: { value: 'manifold' } })
     await waitFor(() => expect(screen.getByText('流形')).toBeTruthy())
@@ -250,7 +253,7 @@ describe('panel renders', () => {
     // (rather than on term_id) threw away whatever the user had typed.
     const Panel = loadPanel()
     render(React.createElement(Panel))
-    fireEvent.click(screen.getByRole('button', { name: '术语库' }))
+    fireEvent.click(screen.getByRole('tab', { name: '术语库' }))
     const search = await screen.findByPlaceholderText(/查术语/)
     fireEvent.change(search, { target: { value: 'manifold' } })
     await waitFor(() => expect(screen.getByText('流形')).toBeTruthy())
@@ -267,29 +270,41 @@ describe('panel renders', () => {
     expect(after.value).toBe('流形（正在输入）')
   })
 
-  it('renders the delete button with the danger style', async () => {
-    // `S.deleteBtn` did not exist, so the destructive action rendered as an ordinary
-    // button with no visual warning.
+  it('renders the delete button with inline 2-step confirmation instead of window.confirm', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm')
     const Panel = loadPanel()
     render(React.createElement(Panel))
-    fireEvent.click(screen.getByRole('button', { name: '术语库' }))
+    fireEvent.click(screen.getByRole('tab', { name: '术语库' }))
     const search = await screen.findByPlaceholderText(/查术语/)
     fireEvent.change(search, { target: { value: 'manifold' } })
     await waitFor(() => expect(screen.getByText('流形')).toBeTruthy())
 
     const remove = screen.getAllByRole('button', { name: '删除' })[0]!
     expect(remove.style.color).toMatch(/--dsw-alias-state-error-primary|#dc2626|rgb\(220, 38, 38\)/)
+
+    // Clicking 删除 opens inline 确认删除 + 取消 without calling window.confirm.
+    fireEvent.click(remove)
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '确认删除' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }))
+    await waitFor(() => {
+      const calls = (globalThis.fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      const del = calls.find((call) => String(call[0]) === '/api/verymath/glossary/delete')
+      expect(del).toBeDefined()
+    })
   })
 
-  it('renders the dependency graph and shows a node on click', async () => {
+  it('renders the dependency graph and supports click, keyboard, zoom, and focus datalist', async () => {
     const Panel = loadPanel()
     render(React.createElement(Panel))
-    fireEvent.click(screen.getByRole('button', { name: '论文图' }))
+    fireEvent.click(screen.getByRole('tab', { name: '论文图' }))
 
     await waitFor(() => expect(screen.getByText('复现顺序（自底向上）')).toBeTruthy())
     const svg = document.querySelector('svg[data-verymath-dag]')
     expect(svg).toBeTruthy()
     expect(screen.getAllByText('Lemma 1').length).toBeGreaterThan(0)
+    // Focus autocomplete datalist is populated with node labels.
+    expect(document.querySelectorAll('#vm-paper-focus-list option').length).toBe(2)
 
     // Zoom controls are available and toggle cleanly.
     const zoom135 = screen.getByRole('button', { name: '135%' })
@@ -297,8 +312,10 @@ describe('panel renders', () => {
     expect(svg?.getAttribute('width')).toBe('540')
     fireEvent.click(screen.getByRole('button', { name: '适应' }))
 
-    // Clicking a node opens its detail card with statement, degree, and lineage summary.
-    fireEvent.click(screen.getAllByText('Theorem 1')[0]!)
+    // Keyboard activation (Enter) on <g role="button" tabIndex=0> selects the node.
+    const thmNode = svg?.querySelector('g.vm-dag-node[role="button"][aria-label^="Theorem 1"]')
+    expect(thmNode?.getAttribute('tabindex')).toBe('0')
+    fireEvent.keyDown(thmNode!, { key: 'Enter' })
     await waitFor(() => expect(screen.getByText('主定理陈述')).toBeTruthy())
     expect(screen.getByText(/被引用 0 · 依赖 1/)).toBeTruthy()
     expect(screen.getByText(/前置依赖 1 项/)).toBeTruthy()
@@ -309,7 +326,15 @@ describe('panel renders', () => {
     expect(screen.getByText(/后续支撑 1 项/)).toBeTruthy()
   })
 
-  it('uses EduWork --dsw-* theme tokens and provides batch missing-command copy', async () => {
+  it('caches environment probe across tab switches and shows basename workspace picker when >1 workspace', async () => {
+    const fetchMock = mockFetch({
+      '/api/verymath/workspaces': {
+        workspaces: [
+          { id: 'w1', path: '/Users/demo/math-alpha' },
+          { id: 'w2', path: '/Users/demo/math-beta' },
+        ],
+      },
+    })
     const Panel = loadPanel()
     const { container } = render(React.createElement(Panel))
     await waitFor(() => expect(screen.getByText('5/7')).toBeTruthy())
@@ -317,12 +342,33 @@ describe('panel renders', () => {
     expect(styleEl?.textContent).toContain('--dsw-alias-label-primary')
     expect(styleEl?.textContent).toContain('--dsw-alias-brand-primary')
     expect(screen.getByRole('button', { name: '复制缺失安装命令' })).toBeTruthy()
+
+    // Multi-workspace selector appears with folder basenames and full-path titles.
+    const picker = await screen.findByLabelText('VeryMath 工作区')
+    expect(within(picker).getByText('math-alpha').getAttribute('title')).toBe('/Users/demo/math-alpha')
+    expect(within(picker).getByText('math-beta').getAttribute('title')).toBe('/Users/demo/math-beta')
+
+    // Switch away to 技能 and back to 环境: /api/verymath/env must NOT re-fetch.
+    const envCallsBefore = fetchMock.mock.calls.filter(([u]) => String(u).startsWith('/api/verymath/env')).length
+    fireEvent.click(screen.getByRole('tab', { name: '技能' }))
+    await waitFor(() => expect(screen.getByText('math-glossary')).toBeTruthy())
+    fireEvent.click(screen.getByRole('tab', { name: '环境' }))
+    await waitFor(() => expect(screen.getByText('5/7')).toBeTruthy())
+    const envCallsAfter = fetchMock.mock.calls.filter(([u]) => String(u).startsWith('/api/verymath/env')).length
+    expect(envCallsAfter).toBe(envCallsBefore)
+
+    // Clicking 重新探测 explicitly busts cache and triggers a fresh probe.
+    fireEvent.click(screen.getByRole('button', { name: '重新探测' }))
+    await waitFor(() => {
+      const refreshed = fetchMock.mock.calls.filter(([u]) => String(u).startsWith('/api/verymath/env')).length
+      expect(refreshed).toBe(envCallsBefore + 1)
+    })
   })
 
   it('lists bundled skills', async () => {
     const Panel = loadPanel()
     render(React.createElement(Panel))
-    fireEvent.click(screen.getByRole('button', { name: '技能' }))
+    fireEvent.click(screen.getByRole('tab', { name: '技能' }))
 
     await waitFor(() => expect(screen.getByText('math-glossary')).toBeTruthy())
     expect(screen.getByText('构建与查询双语术语库')).toBeTruthy()
@@ -344,7 +390,7 @@ describe('panel renders', () => {
     const examples = [{ en: 'first', cn: '一' }, { en: 'second', cn: '二' }]
     mockFetch({ '/api/verymath/glossary': { ...GLOSSARY_BODY, terms: [{ ...GLOSSARY_BODY.terms[0], examples, source: 'original' }] } })
     render(React.createElement(loadPanel()))
-    fireEvent.click(screen.getByRole('button', { name: '术语库' }))
+    fireEvent.click(screen.getByRole('tab', { name: '术语库' }))
     const search = await screen.findByPlaceholderText(/查术语/)
     fireEvent.change(search, { target: { value: 'manifold' } })
     fireEvent.click((await screen.findAllByRole('button', { name: '编辑' }))[0]!)

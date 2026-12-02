@@ -25,10 +25,18 @@ window.__ModuleLoader__.load({
     const useEffect = react.useEffect
     const useMemo = react.useMemo
     const useCallback = react.useCallback
+    const useRef = react.useRef
 
     const PANEL_ID = 'verymath'
     const WorkspaceContext = react.createContext('')
     const workspacePath = (path, workspace) => path && workspace ? path + (path.includes('?') ? '&' : '?') + 'workspace=' + encodeURIComponent(workspace) : path
+
+    function folderBasename(rawPath) {
+      const cleaned = String(rawPath || '').replace(/[\\/]+$/, '')
+      if (!cleaned) return ''
+      const parts = cleaned.split(/[\\/]/)
+      return parts[parts.length - 1] || cleaned
+    }
 
     // ------------------------------------------------------------ 取数
 
@@ -45,7 +53,7 @@ window.__ModuleLoader__.load({
       return body
     }
 
-    const api = (path) => request(path)
+    const api = (path, signal) => request(path, signal ? { signal } : undefined)
     const postJson = (path, payload) => request(path, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -61,14 +69,40 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function useDebouncedValue(value, delayMs) {
+      const [debounced, setDebounced] = useState(value)
+      useEffect(() => {
+        if (value === '') {
+          setDebounced('')
+          return undefined
+        }
+        const timer = setTimeout(() => setDebounced(value), delayMs)
+        return () => clearTimeout(timer)
+      }, [value, delayMs])
+      return debounced
+    }
+
     // ------------------------------------------------------------ 主题令牌与样式
 
     const SCOPED_CSS = `
 @keyframes verymath-spin { to { transform: rotate(360deg); } }
 .vm-root {
+  --vm-type-theorem: #7c3aed;
+  --vm-type-lemma: #2563eb;
+  --vm-type-def: #0d9488;
+  --vm-type-claim: #d97706;
+  --vm-type-other: #6b7280;
   font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Helvetica Neue", sans-serif);
   color: var(--dsw-alias-label-primary, inherit);
   background: var(--dsw-alias-bg-base, transparent);
+}
+:root[data-theme="dark"] .vm-root,
+:root.dark .vm-root {
+  --vm-type-theorem: #a78bfa;
+  --vm-type-lemma: #60a5fa;
+  --vm-type-def: #2dd4bf;
+  --vm-type-claim: #fbbf24;
+  --vm-type-other: #9ca3af;
 }
 .vm-root button, .vm-root input, .vm-root select {
   font-family: inherit;
@@ -86,11 +120,15 @@ window.__ModuleLoader__.load({
   background: var(--dsw-alias-button-primary-hover, #831628) !important;
 }
 .vm-btn-danger:hover:not(:disabled) {
-  background: rgba(220, 38, 38, .1) !important;
+  background: rgba(220, 38, 38, .12) !important;
   border-color: var(--dsw-alias-state-error-primary, #dc2626) !important;
 }
 .vm-tab:hover {
   color: var(--dsw-alias-label-primary, inherit) !important;
+}
+.vm-tab:focus-visible, .vm-btn:focus-visible, .vm-chip:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary, #9b1c31);
+  outline-offset: 1px;
 }
 .vm-chip {
   transition: background-color .14s ease, border-color .14s ease, color .14s ease;
@@ -111,7 +149,7 @@ window.__ModuleLoader__.load({
 }
 .vm-dag-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(276px, 0.95fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(276px, 0.9fr);
   gap: 14px;
   align-items: start;
 }
@@ -129,9 +167,14 @@ window.__ModuleLoader__.load({
 }
 .vm-dag-node {
   transition: opacity .15s ease;
+  outline: none;
 }
 .vm-dag-node:hover rect.vm-node-box {
   stroke-width: 1.8;
+}
+.vm-dag-node:focus-visible rect.vm-node-box {
+  stroke: var(--dsw-alias-brand-primary, #9b1c31) !important;
+  stroke-width: 2.2 !important;
 }
 @media (max-width: 920px) {
   .vm-env-grid, .vm-skills-grid, .vm-dag-split, .vm-form-grid {
@@ -147,7 +190,7 @@ window.__ModuleLoader__.load({
       brand: 'var(--dsw-alias-brand-primary, #9b1c31)',
       btnPrimaryBg: 'var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary, #9b1c31))',
       btnPrimaryFg: 'var(--dsw-alias-label-primary-inverted, #ffffff)',
-      ghostActiveBg: 'var(--dsw-alias-button-ghost-active-fill, rgba(155, 28, 49, .09))',
+      ghostActiveBg: 'var(--dsw-alias-button-ghost-active-fill, rgba(155, 28, 49, .12))',
       ghostActiveBorder: 'var(--dsw-alias-button-ghost-active-border, var(--dsw-alias-brand-primary, #9b1c31))',
       bgBase: 'var(--dsw-alias-bg-base, transparent)',
       bgCard: 'var(--dsw-alias-bg-layer-1, rgba(128,128,128,.04))',
@@ -208,16 +251,20 @@ window.__ModuleLoader__.load({
         cursor: 'pointer', fontSize: 12, fontWeight: 600, padding: '5px 13px', borderRadius: 8,
       },
       btnDanger: {
-        border: '1px solid rgba(220,38,38,.36)', background: 'transparent',
+        border: '1px solid rgba(220,38,38,.42)', background: 'transparent',
         color: T.error, cursor: 'pointer', fontSize: 12, padding: '4px 9px', borderRadius: 8, fontWeight: 500,
+      },
+      btnDangerSolid: {
+        border: '1px solid transparent', background: T.error,
+        color: '#ffffff', cursor: 'pointer', fontSize: 12, padding: '4px 10px', borderRadius: 8, fontWeight: 600,
       },
       btnSmall: {
         border: `1px solid ${T.border}`, background: T.bgBase, cursor: 'pointer',
-        fontSize: 11.5, padding: '3px 9px', borderRadius: 7, color: T.fg, fontWeight: 500,
+        fontSize: 11.5, padding: '3px 9px', borderRadius: 7, color: T.fgMuted, fontWeight: 500,
       },
       btnSmallActive: {
         border: `1px solid ${T.ghostActiveBorder}`, background: T.ghostActiveBg,
-        cursor: 'pointer', fontSize: 11.5, padding: '3px 9px', borderRadius: 7, color: T.brand, fontWeight: 600,
+        cursor: 'pointer', fontSize: 11.5, padding: '3px 9px', borderRadius: 7, color: T.fg, fontWeight: 650,
       },
       hint: { color: T.fgSubtle, fontSize: 12, lineHeight: 1.65 },
       card: {
@@ -229,7 +276,7 @@ window.__ModuleLoader__.load({
         fontSize: 11.5, color: T.fgMuted,
       },
       select: {
-        fontSize: 12, padding: '5px 9px', borderRadius: 8, maxWidth: 460,
+        fontSize: 12, padding: '5px 9px', borderRadius: 8, maxWidth: 420,
         border: `1px solid ${T.border}`, background: T.bgInput, color: T.fg,
       },
       input: {
@@ -254,8 +301,8 @@ window.__ModuleLoader__.load({
         border: `1px solid ${T.border}`, cursor: 'pointer',
       },
       chipBtnActive: {
-        display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 600,
-        padding: '3px 9px', borderRadius: 7, background: T.ghostActiveBg, color: T.brand,
+        display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 650,
+        padding: '3px 9px', borderRadius: 7, background: T.ghostActiveBg, color: T.fg,
         border: `1px solid ${T.ghostActiveBorder}`, cursor: 'pointer',
       },
     }
@@ -272,7 +319,7 @@ window.__ModuleLoader__.load({
     }
 
     function Failure(props) {
-      return h('div', { style: { ...S.card, borderColor: 'rgba(220,38,38,.42)', background: 'rgba(220,38,38,.06)' } },
+      return h('div', { role: 'alert', style: { ...S.card, borderColor: 'rgba(220,38,38,.42)', background: 'rgba(220,38,38,.06)' } },
         h('div', { style: { fontWeight: 600, marginBottom: 3, color: T.error } }, '读不到数据'),
         h('div', { style: { ...S.hint, color: T.fg } }, props.message),
         props.onRetry ? h('button', { className: 'vm-btn', onClick: props.onRetry, style: { ...S.btn, marginTop: 8 } }, '重试') : null)
@@ -288,20 +335,46 @@ window.__ModuleLoader__.load({
         h('div', { style: S.statLabel }, props.label))
     }
 
-    function useEndpoint(rawPath) {
+    function useEndpoint(rawPath, options) {
       const workspace = react.useContext(WorkspaceContext)
       const path = workspacePath(rawPath, workspace)
-      const [state, setState] = useState({ status: 'loading', data: undefined, error: '', tick: 0 })
-      const reload = useCallback(() => setState((prev) => ({ ...prev, tick: prev.tick + 1 })), [])
+      const cacheMap = options && options.cacheMap
+      const cached = cacheMap && path ? cacheMap.get(path) : undefined
+      const [state, setState] = useState(() => (
+        cached !== undefined
+          ? { status: 'ready', data: cached, error: '', tick: 0 }
+          : { status: 'loading', data: undefined, error: '', tick: 0 }
+      ))
+      const reload = useCallback(() => {
+        if (cacheMap && path) cacheMap.delete(path)
+        setState((prev) => ({ ...prev, tick: prev.tick + 1 }))
+      }, [cacheMap, path])
+
       useEffect(() => {
         if (path === undefined || path === null) return undefined
+        if (cacheMap && cacheMap.has(path)) {
+          setState((prev) => ({ ...prev, status: 'ready', data: cacheMap.get(path), error: '' }))
+          return undefined
+        }
         let alive = true
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined
         setState((prev) => ({ ...prev, status: 'loading' }))
-        api(path)
-          .then((data) => { if (alive) setState((prev) => ({ ...prev, status: 'ready', data, error: '' })) })
-          .catch((error) => { if (alive) setState((prev) => ({ ...prev, status: 'failed', error: String(error && error.message ? error.message : error) })) })
-        return () => { alive = false }
-      }, [path, state.tick])
+        api(path, controller ? controller.signal : undefined)
+          .then((data) => {
+            if (!alive) return
+            if (cacheMap) cacheMap.set(path, data)
+            setState((prev) => ({ ...prev, status: 'ready', data, error: '' }))
+          })
+          .catch((error) => {
+            if (!alive) return
+            if (error && error.name === 'AbortError') return
+            setState((prev) => ({ ...prev, status: 'failed', error: String(error && error.message ? error.message : error) }))
+          })
+        return () => {
+          alive = false
+          if (controller) controller.abort()
+        }
+      }, [path, state.tick, cacheMap])
       return { ...state, reload }
     }
 
@@ -318,10 +391,10 @@ window.__ModuleLoader__.load({
       return lines.join('\n')
     }
 
-    function EnvTab() {
-      const { status, data, error, reload } = useEndpoint('/api/verymath/env')
+    function EnvTab(props) {
+      const { status, data, error, reload } = useEndpoint('/api/verymath/env', { cacheMap: props.envCache })
       const [copied, setCopied] = useState('')
-      const flashTimer = react.useRef(undefined)
+      const flashTimer = useRef(undefined)
       useEffect(() => () => { if (flashTimer.current !== undefined) clearTimeout(flashTimer.current) }, [])
       const flash = useCallback((id) => {
         if (flashTimer.current !== undefined) clearTimeout(flashTimer.current)
@@ -513,7 +586,7 @@ window.__ModuleLoader__.load({
               '带 term_id 提交 = 纠正这一行的中文与可选字段；英文必须与该行一致（改名不支持）。')
           : h('div', { style: { ...S.hint, marginTop: 8 } },
               '不带 term_id = 新增；同一英文的另一种译法会存成 en__N 别名行，不会覆盖现有译名。'),
-        error ? h('div', { style: { ...S.hint, color: T.error, marginTop: 6 } }, error) : null,
+        error ? h('div', { role: 'alert', style: { ...S.hint, color: T.error, marginTop: 6 } }, error) : null,
         h('div', { style: { display: 'flex', gap: 8, marginTop: 12 } },
           h('button', {
             className: 'vm-btn-primary',
@@ -528,6 +601,11 @@ window.__ModuleLoader__.load({
 
     function TermRow(props) {
       const term = props.term
+      const [confirmingDelete, setConfirmingDelete] = useState(false)
+      const [deleting, setDeleting] = useState(false)
+
+      useEffect(() => { setConfirmingDelete(false); setDeleting(false) }, [term.term_id])
+
       if (props.editing) {
         return h(TermEditor, {
           term,
@@ -541,18 +619,48 @@ window.__ModuleLoader__.load({
           h('span', { style: { color: T.fgSubtle } }, '→'),
           h('span', { style: { fontWeight: 550, color: T.fg } }, term.cn),
           h('span', { className: 'vm-mono', style: { ...S.pill, marginLeft: 'auto', fontSize: 11 } }, term.term_id),
-          h('button', { className: 'vm-btn', onClick: () => props.onStartEditing(term.term_id), style: S.btnSmall }, '编辑'),
           h('button', {
-            className: 'vm-btn-danger',
-            onClick: async () => {
-              if (!window.confirm(`删除 ${term.term_id}（${term.en} / ${term.cn}）？此操作直接改 glossary.json。`)) return
-              try { await props.onDelete(term.term_id) } catch (cause) { window.alert(String(cause && cause.message ? cause.message : cause)) }
-            },
-            style: S.btnDanger,
-          }, '删除'),
+            className: 'vm-btn',
+            onClick: () => { setConfirmingDelete(false); props.onStartEditing(term.term_id) },
+            style: S.btnSmall,
+          }, '编辑'),
+          confirmingDelete
+            ? h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 6 } },
+                h('button', {
+                  className: 'vm-btn-danger',
+                  disabled: deleting,
+                  onClick: async () => {
+                    setDeleting(true)
+                    try {
+                      await props.onDelete(term.term_id)
+                      setConfirmingDelete(false)
+                    } catch {
+                      setConfirmingDelete(false)
+                    } finally {
+                      setDeleting(false)
+                    }
+                  },
+                  style: { ...S.btnDangerSolid, opacity: deleting ? 0.6 : 1 },
+                }, deleting ? '删除中…' : '确认删除'),
+                h('button', {
+                  className: 'vm-btn',
+                  disabled: deleting,
+                  onClick: () => setConfirmingDelete(false),
+                  style: S.btnSmall,
+                }, '取消'),
+              )
+            : h('button', {
+                className: 'vm-btn-danger',
+                onClick: () => setConfirmingDelete(true),
+                style: S.btnDanger,
+              }, '删除'),
         ),
+        confirmingDelete
+          ? h('div', { style: { ...S.hint, color: T.error, marginTop: 6 } },
+              `将从 glossary.json 直接移除 ${term.term_id}（${term.en} / ${term.cn}），确认继续？`)
+          : null,
         h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 7 } },
-          term.matchedBy ? h('span', { style: { ...S.pill, color: T.brand, background: T.ghostActiveBg, borderColor: 'transparent' } }, `命中：${term.matchedBy}`) : null,
+          term.matchedBy ? h('span', { style: { ...S.pill, color: T.fg, background: T.ghostActiveBg, borderColor: T.ghostActiveBorder } }, `命中：${term.matchedBy}`) : null,
           term.pos ? h('span', { style: S.pill }, `词性：${term.pos}`) : null,
           ...(term.field || []).map((f) => h('span', { key: f, style: S.pill }, f)),
           term.source ? h('span', { style: S.pill }, `来源：${term.source}`) : null,
@@ -573,10 +681,12 @@ window.__ModuleLoader__.load({
       const list = useEndpoint('/api/verymath/glossaries')
       const [selected, setSelected] = useState('')
       const [query, setQuery] = useState('')
+      const debouncedQuery = useDebouncedValue(query, 200)
       const [showGaps, setShowGaps] = useState(false)
       const [adding, setAdding] = useState(false)
       const [editingId, setEditingId] = useState('')
       const [notice, setNotice] = useState('')
+      const [actionError, setActionError] = useState('')
 
       const glossaries = (list.data && list.data.glossaries) || []
       useEffect(() => {
@@ -586,20 +696,27 @@ window.__ModuleLoader__.load({
 
       const endpoint = selected === ''
         ? undefined
-        : `/api/verymath/glossary?path=${encodeURIComponent(selected)}&q=${encodeURIComponent(query)}`
+        : `/api/verymath/glossary?path=${encodeURIComponent(selected)}&q=${encodeURIComponent(debouncedQuery)}`
       const result = useEndpoint(endpoint)
       const refresh = useCallback(() => { list.reload(); result.reload() }, [list.reload, result.reload])
 
       const upsert = useCallback(async (payload) => {
+        setActionError('')
         const saved = await postJson(workspacePath('/api/verymath/glossary/upsert', workspace), { path: selected, terms: [payload] })
         setNotice((saved.warnings || []).join(' '))
         refresh()
       }, [selected, workspace, refresh])
 
       const remove = useCallback(async (termId) => {
-        const saved = await postJson(workspacePath('/api/verymath/glossary/delete', workspace), { path: selected, term_id: termId })
-        setNotice((saved.warnings || []).join(' '))
-        refresh()
+        setActionError('')
+        try {
+          const saved = await postJson(workspacePath('/api/verymath/glossary/delete', workspace), { path: selected, term_id: termId })
+          setNotice((saved.warnings || []).join(' ') || `已删除术语 ${termId}`)
+          refresh()
+        } catch (cause) {
+          setActionError(String(cause && cause.message ? cause.message : cause))
+          throw cause
+        }
       }, [selected, workspace, refresh])
 
       if (list.status === 'loading' && list.data === undefined) return h(Loading, { label: '正在扫描工作区里的 glossary.json…' })
@@ -619,14 +736,14 @@ window.__ModuleLoader__.load({
 
       return h('div', null,
         h('div', { style: S.toolbar },
-          h('select', { value: selected, onChange: (event) => { setSelected(event.target.value); setEditingId(''); setAdding(false); setNotice('') }, style: S.select },
+          h('select', { value: selected, onChange: (event) => { setSelected(event.target.value); setEditingId(''); setAdding(false); setNotice(''); setActionError('') }, style: S.select },
             ...glossaries.map((item) => h('option', { key: item.path, value: item.path }, `${item.path}（${item.terms} 条）`))),
-          h('button', { className: 'vm-btn-primary', onClick: () => { setEditingId(''); setAdding(true) }, style: S.btnPrimary }, '新增术语'),
+          h('button', { className: 'vm-btn-primary', onClick: () => { setEditingId(''); setAdding(true); setActionError('') }, style: S.btnPrimary }, '新增术语'),
           h('button', { className: 'vm-btn', onClick: refresh, style: S.btn }, '刷新'),
         ),
         h('div', { style: S.statRow },
           h(Stat, { value: stats.total ?? 0, label: '术语' }),
-          h(Stat, { value: stats.withExamples ?? 0, label: '带例句', accent: T.success }),
+          h(Stat, { value: stats.withExamples ?? 0, label: '带例句', accent: (stats.withExamples ?? 0) > 0 ? T.success : undefined }),
           h(Stat, { value: stats.aliases ?? 0, label: '别名行' }),
           h(Stat, { value: (stats.fields || []).length, label: '子领域' }),
           h(Stat, { value: stats.missingExampleCount ?? 0, label: '缺例句', accent: (stats.missingExampleCount ?? 0) > 0 ? T.warning : undefined }),
@@ -670,6 +787,14 @@ window.__ModuleLoader__.load({
                 style: query === f ? S.chipBtnActive : S.chipBtn,
               }, f)))
           : null,
+        actionError
+          ? h('div', {
+              role: 'alert',
+              style: { ...S.card, borderColor: 'rgba(220,38,38,.42)', background: 'rgba(220,38,38,.06)', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px' },
+            },
+            h('span', { style: { color: T.error, fontSize: 12, flex: 1 } }, actionError),
+            h('button', { className: 'vm-btn', onClick: () => setActionError(''), style: S.btnSmall }, '关闭'))
+          : null,
         notice ? h('div', { role: 'status', style: { ...S.hint, marginBottom: 8 } }, notice) : null,
         adding ? h(TermEditor, { term: undefined, onSave: upsert, onDone: () => setAdding(false) }) : null,
         h('div', { style: { marginTop: 8 } },
@@ -678,8 +803,8 @@ window.__ModuleLoader__.load({
             ? h('div', { style: { ...S.hint, marginBottom: 6 } }, '刷新中…')
             : null,
           result.status === 'failed' ? h(Failure, { message: result.error, onRetry: result.reload }) : null,
-          result.data !== undefined && query.trim().length > 0 && terms.length === 0
-            ? h(Empty, null, `没有匹配「${query}」。试试英文词根，或换个子领域名。`)
+          result.data !== undefined && debouncedQuery.trim().length > 0 && terms.length === 0
+            ? h(Empty, null, `没有匹配「${debouncedQuery}」。试试英文词根，或换个子领域名。`)
             : null,
           result.data !== undefined && terms.length > 0
             ? h('div', null,
@@ -689,14 +814,14 @@ window.__ModuleLoader__.load({
                   key: term.term_id,
                   term,
                   editing: editingId === term.term_id,
-                  onStartEditing: (id) => { setAdding(false); setEditingId(id) },
+                  onStartEditing: (id) => { setAdding(false); setEditingId(id); setActionError('') },
                   onDoneEditing: () => setEditingId(''),
                   onUpsert: upsert,
                   onDelete: remove,
                 })),
               )
             : null,
-          result.data !== undefined && query.trim().length === 0 && terms.length === 0
+          result.data !== undefined && debouncedQuery.trim().length === 0 && terms.length === 0
             ? h('div', { style: { ...S.hint, marginTop: 8 } }, '输入关键词或点选上方子领域标签开始查；或点「新增术语」。')
             : null,
         ),
@@ -705,17 +830,19 @@ window.__ModuleLoader__.load({
 
     // -------------------------------------------------------- 论文图页签
 
+    // Entity-type colors are visually decoupled from EduWork's brand selection halo
+    // (crimson/blue) so the active node ring never blends into an entity stripe.
     const TYPE_META = {
-      THEOREM: { color: 'var(--dsw-alias-brand-primary, #9b1c31)', label: '定理' },
-      COROLLARY: { color: 'var(--dsw-alias-brand-primary, #9b1c31)', label: '推论' },
-      LEMMA: { color: '#2563eb', label: '引理' },
-      PROPOSITION: { color: '#3b82f6', label: '命题' },
-      DEFINITION: { color: '#0d9488', label: '定义' },
-      CONSTRUCTION: { color: '#0d9488', label: '构造' },
-      CLAIM: { color: '#d97706', label: '断言' },
-      OBSERVATION: { color: '#d97706', label: '观察' },
-      REMARK: { color: '#6b7280', label: '注记' },
-      EXTERNAL: { color: '#6b7280', label: '外部文献' },
+      THEOREM: { color: 'var(--vm-type-theorem, #7c3aed)', label: '定理' },
+      COROLLARY: { color: 'var(--vm-type-theorem, #7c3aed)', label: '推论' },
+      LEMMA: { color: 'var(--vm-type-lemma, #2563eb)', label: '引理' },
+      PROPOSITION: { color: 'var(--vm-type-lemma, #2563eb)', label: '命题' },
+      DEFINITION: { color: 'var(--vm-type-def, #0d9488)', label: '定义' },
+      CONSTRUCTION: { color: 'var(--vm-type-def, #0d9488)', label: '构造' },
+      CLAIM: { color: 'var(--vm-type-claim, #d97706)', label: '断言' },
+      OBSERVATION: { color: 'var(--vm-type-claim, #d97706)', label: '观察' },
+      REMARK: { color: 'var(--vm-type-other, #6b7280)', label: '注记' },
+      EXTERNAL: { color: 'var(--vm-type-other, #6b7280)', label: '外部文献' },
     }
 
     function computeLineage(picked, edges) {
@@ -757,6 +884,113 @@ window.__ModuleLoader__.load({
       return { ancestors, descendants, ancestorEdges, descendantEdges }
     }
 
+    /** Wrap a theorem/lemma label cleanly onto 1 or 2 SVG lines without mid-word truncation. */
+    function wrapNodeLabel(label, maxPerLine) {
+      const text = String(label || '').trim()
+      if (text.length <= maxPerLine) return [text]
+      // Prefer splitting near '(' or a space before maxPerLine
+      let splitAt = -1
+      const paren = text.indexOf(' (')
+      if (paren > 0 && paren <= maxPerLine && text.length - paren - 1 <= maxPerLine + 2) {
+        splitAt = paren
+      } else {
+        for (let i = Math.min(maxPerLine, text.length - 1); i >= Math.floor(maxPerLine * 0.45); i--) {
+          if (text[i] === ' ' || text[i] === ':' || text[i] === '：' || text[i] === '-' || text[i] === '—') {
+            splitAt = i
+            break
+          }
+        }
+      }
+      if (splitAt < 0) splitAt = maxPerLine
+      const line1 = text.slice(0, splitAt).trim()
+      let line2 = text.slice(splitAt).trim()
+      if (line2.length > maxPerLine + 2) {
+        line2 = `${line2.slice(0, maxPerLine + 1)}…`
+      }
+      return line2 ? [line1, line2] : [line1]
+    }
+
+    /**
+     * Route edges cleanly around intermediate nodes when spanning multiple layers.
+     * Adjacent-layer edges use a direct cubic S-curve; skip-layer edges that would
+     * cross an intermediate node box route smoothly through an open vertical corridor.
+     */
+    function routeEdgePath(from, to, allNodes, graphWidth) {
+      const upward = from.y > to.y
+      const x1 = from.x + from.width / 2
+      const y1 = upward ? from.y : from.y + from.height
+      const x2 = to.x + to.width / 2
+      const y2 = upward ? to.y + to.height : to.y
+      const minY = Math.min(y1, y2)
+      const maxY = Math.max(y1, y2)
+
+      const blockers = allNodes.filter((n) => (
+        n.id !== from.id &&
+        n.id !== to.id &&
+        n.y + n.height > minY + 4 &&
+        n.y < maxY - 4
+      ))
+
+      if (blockers.length === 0) {
+        const mid = (y1 + y2) / 2
+        return { d: `M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}`, extraLeft: 0, extraRight: 0 }
+      }
+
+      // Check if direct linear chord crosses near any intermediate node box
+      const hitsBlocker = blockers.some((n) => {
+        const cy = n.y + n.height / 2
+        const t = maxY === minY ? 0.5 : (cy - y1) / (y2 - y1)
+        const cx = x1 + (x2 - x1) * t
+        return cx >= n.x - 10 && cx <= n.x + n.width + 10
+      })
+      if (!hitsBlocker) {
+        const mid = (y1 + y2) / 2
+        return { d: `M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}`, extraLeft: 0, extraRight: 0 }
+      }
+
+      // Build candidate vertical corridors: open gaps between sorted blocker X-intervals, plus outer margins
+      const sorted = blockers.slice().sort((a, b) => a.x - b.x)
+      const merged = []
+      for (const n of sorted) {
+        const left = n.x - 8
+        const right = n.x + n.width + 8
+        if (merged.length === 0 || left > merged[merged.length - 1][1]) {
+          merged.push([left, right])
+        } else {
+          merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], right)
+        }
+      }
+      const candidates = []
+      for (let i = 0; i < merged.length - 1; i++) {
+        const gap = merged[i + 1][0] - merged[i][1]
+        if (gap >= 10) {
+          candidates.push({ x: (merged[i][1] + merged[i + 1][0]) / 2, outer: false })
+        }
+      }
+      const outerLeft = Math.min(merged[0][0] - 14, 10)
+      const outerRight = Math.max(merged[merged.length - 1][1] + 14, graphWidth - 10)
+      candidates.push({ x: outerLeft, outer: true }, { x: outerRight, outer: true })
+
+      // Prefer an interior corridor closest to midpoint of (x1, x2), otherwise nearest outer margin
+      const targetX = (x1 + x2) / 2
+      candidates.sort((a, b) => {
+        if (a.outer !== b.outer) return a.outer ? 1 : -1
+        return Math.abs(a.x - targetX) - Math.abs(b.x - targetX)
+      })
+      const gx = candidates[0].x
+      const dir = upward ? -1 : 1
+      const yA = y1 + dir * 20
+      const yB = y2 - dir * 20
+      const midY = (y1 + y2) / 2
+      const extraLeft = gx < 8 ? Math.ceil(16 - gx) : 0
+      const extraRight = gx > graphWidth - 8 ? Math.ceil(gx - (graphWidth - 16)) : 0
+      return {
+        d: `M${x1} ${y1} C${x1} ${yA} ${gx} ${yA} ${gx} ${midY} C${gx} ${yB} ${x2} ${yB} ${x2} ${y2}`,
+        extraLeft,
+        extraRight,
+      }
+    }
+
     function GraphView(props) {
       const graph = props.graph
       const picked = props.picked
@@ -776,22 +1010,39 @@ window.__ModuleLoader__.load({
       const directDeps = pickedNode === undefined ? [] : edges.filter((edge) => edge.from === picked)
       const directParents = pickedNode === undefined ? [] : edges.filter((edge) => edge.to === picked)
 
+      const routed = useMemo(() => {
+        let padL = 8
+        let padR = 8
+        const list = []
+        for (const edge of edges) {
+          if (!byId.has(edge.from) || !byId.has(edge.to)) continue
+          const res = routeEdgePath(byId.get(edge.from), byId.get(edge.to), nodes, graph.width)
+          if (res.extraLeft > padL) padL = res.extraLeft
+          if (res.extraRight > padR) padR = res.extraRight
+          list.push({ edge, d: res.d })
+        }
+        return { list, padL, padR }
+      }, [edges, byId, nodes, graph.width])
+
+      const vbX = -routed.padL
+      const vbW = graph.width + routed.padL + routed.padR
+      const vbH = graph.height + 8
       const svgScale = zoom === '135' ? 1.35 : 1
-      const fitMaxW = Math.max(460, Math.round(graph.width * 1.18))
+      const fitMaxW = Math.max(540, Math.round(vbW * 1.12))
       const svgProps = zoom === 'fit'
         ? {
             'data-verymath-dag': 'true',
             width: '100%',
             preserveAspectRatio: 'xMidYMin meet',
-            style: { display: 'block', width: '100%', maxWidth: fitMaxW, maxHeight: 500, height: 'auto', margin: '0 auto' },
-            viewBox: `0 0 ${graph.width} ${graph.height}`,
+            style: { display: 'block', width: '100%', maxWidth: fitMaxW, maxHeight: 540, height: 'auto', margin: '0 auto' },
+            viewBox: `${vbX} -4 ${vbW} ${vbH}`,
           }
         : {
             'data-verymath-dag': 'true',
             width: Math.round(graph.width * svgScale),
             height: Math.round(graph.height * svgScale),
             style: { display: 'block', margin: '0 auto' },
-            viewBox: `0 0 ${graph.width} ${graph.height}`,
+            viewBox: `${vbX} -4 ${vbW} ${vbH}`,
           }
 
       const mainCandidates = nodes.filter((node) => node.type === 'THEOREM' || node.type === 'COROLLARY' || node.shared).slice(0, 6)
@@ -806,11 +1057,11 @@ window.__ModuleLoader__.load({
             },
           },
             h('span', { style: { fontSize: 12, fontWeight: 600, color: T.fg } }, '定理依赖图'),
-            h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' } },
+            h('div', { style: { display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center' } },
               ...[
-                { label: '定义', color: '#0d9488' },
-                { label: '引理/命题', color: '#3b82f6' },
-                { label: '定理/推论', color: T.brand },
+                { label: '定义', color: 'var(--vm-type-def, #0d9488)' },
+                { label: '引理/命题', color: 'var(--vm-type-lemma, #2563eb)' },
+                { label: '定理/推论', color: 'var(--vm-type-theorem, #7c3aed)' },
               ].map((item) => h('span', { key: item.label, style: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: T.fgMuted } },
                 h('span', { style: { width: 8, height: 8, borderRadius: 2, background: item.color, display: 'inline-block' } }),
                 item.label)),
@@ -833,7 +1084,7 @@ window.__ModuleLoader__.load({
           ),
           h('div', {
             style: {
-              overflow: 'auto', maxHeight: 540, padding: '10px 8px',
+              overflow: 'auto', maxHeight: 580, padding: '12px 10px',
               background: T.bgBase,
             },
           },
@@ -846,15 +1097,7 @@ window.__ModuleLoader__.load({
                 h('marker', { id: 'vm-arrow-descendant', viewBox: '0 0 8 8', refX: 6, refY: 4, markerWidth: 5.5, markerHeight: 5.5, orient: 'auto-start-reverse' },
                   h('path', { d: 'M1 1 L7 4 L1 7 z', fill: '#2563eb' })),
               ),
-              ...edges.filter((edge) => byId.has(edge.from) && byId.has(edge.to)).map((edge, index) => {
-                const from = byId.get(edge.from)
-                const to = byId.get(edge.to)
-                const upward = from.y > to.y
-                const x1 = from.x + from.width / 2
-                const y1 = upward ? from.y : from.y + from.height
-                const x2 = to.x + to.width / 2
-                const y2 = upward ? to.y + to.height : to.y
-                const mid = (y1 + y2) / 2
+              ...routed.list.map(({ edge, d }, index) => {
                 const key = `${edge.from}\0${edge.to}`
                 const isAncestorEdge = lineage.ancestorEdges.has(key)
                 const isDescendantEdge = lineage.descendantEdges.has(key)
@@ -873,12 +1116,12 @@ window.__ModuleLoader__.load({
                     : 'url(#vm-arrow-muted)'
                 return h('path', {
                   key: `e${index}`,
-                  d: `M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}`,
+                  d,
                   fill: 'none',
                   stroke,
-                  strokeWidth: isAncestorEdge || isDescendantEdge ? 2 : 1.2,
+                  strokeWidth: isAncestorEdge || isDescendantEdge ? 2 : 1.25,
                   strokeDasharray: edge.uncertain || edge.external ? '4 3' : undefined,
-                  opacity: dimmed ? 0.2 : 0.92,
+                  opacity: dimmed ? 0.2 : 0.94,
                   markerEnd,
                 })
               }),
@@ -889,36 +1132,66 @@ window.__ModuleLoader__.load({
                 const inDescendants = lineage.descendants.has(node.id)
                 const related = active || inAncestors || inDescendants
                 const dimmed = picked !== '' && !related
+                const tall = node.height >= 48
+                const maxChars = Math.max(18, Math.floor((node.width - 22) / 6.2))
+                const lines = tall ? wrapNodeLabel(node.label, maxChars) : [node.label.length > maxChars ? `${node.label.slice(0, maxChars - 1)}…` : node.label]
+                const togglePick = () => onPick(active ? '' : node.id)
                 return h('g', {
                   key: node.id,
                   className: 'vm-dag-node',
-                  onClick: () => onPick(active ? '' : node.id),
-                  style: { cursor: 'pointer', opacity: dimmed ? 0.34 : 1 },
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-label': `${node.label}，${meta.label}，被引用 ${node.inDegree}，依赖 ${node.outDegree}`,
+                  'aria-pressed': active,
+                  onClick: togglePick,
+                  onKeyDown: (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      togglePick()
+                    }
+                  },
+                  style: { cursor: 'pointer', opacity: dimmed ? 0.36 : 1 },
                 },
+                  // Decoupled outer selection halo ring (brand accent, never confused with entity stripe)
+                  active
+                    ? h('rect', {
+                        x: node.x - 3, y: node.y - 3, width: node.width + 6, height: node.height + 6, rx: 11,
+                        fill: 'none', stroke: T.brand, strokeWidth: 4, strokeOpacity: 0.24,
+                      })
+                    : null,
                   h('rect', {
                     className: 'vm-node-box',
                     x: node.x, y: node.y, width: node.width, height: node.height, rx: 8,
                     fill: active ? T.ghostActiveBg : T.bgCard,
                     stroke: active ? T.brand : inAncestors ? T.brand : inDescendants ? '#2563eb' : T.borderStrong,
-                    strokeWidth: active ? 2 : (node.shared || inAncestors || inDescendants) ? 1.5 : 1,
+                    strokeWidth: active ? 2 : (inAncestors || inDescendants) ? 1.35 : 1,
+                    strokeDasharray: !active && (inAncestors || inDescendants) ? '4 2' : undefined,
                   }),
-                  // 左侧语义色条
+                  // 左侧语义色条（仅表达实体类型）
                   h('rect', {
-                    x: node.x + 1, y: node.y + 4, width: 3.5, height: Math.max(8, node.height - 8), rx: 2,
+                    x: node.x + 1.5, y: node.y + 4, width: 3.5, height: Math.max(8, node.height - 8), rx: 2,
                     fill: meta.color,
                   }),
                   h('text', {
-                    x: node.x + 10, y: node.y + 11.5, fontSize: 7.4, fontWeight: 600,
+                    x: node.x + 11, y: node.y + (tall ? 12.5 : 11.5), fontSize: tall ? 7.8 : 7.4, fontWeight: 650,
                     fill: meta.color, fontFamily: 'var(--dsw-font-family, ui-sans-serif)',
                   }, node.type === 'EXTERNAL'
                     ? 'EXTERNAL · 外部文献'
                     : `${node.type}${node.shared ? ' · 枢纽' : ''}${node.supportsMainTheorem ? '' : ' · 支线'}`),
                   h('text', {
-                    x: node.x + 10, y: node.y + 23.5, fontSize: 9.6, fontWeight: active ? 650 : 550,
-                    fill: T.fg, fontFamily: 'var(--dsw-font-family, ui-sans-serif)',
-                  }, node.label.length > 24 ? `${node.label.slice(0, 23)}…` : node.label),
+                    x: node.x + 11,
+                    y: node.y + (tall ? (lines.length > 1 ? 26 : 32) : 23.5),
+                    fontSize: tall ? 10 : 9.5,
+                    fontWeight: active ? 650 : 550,
+                    fill: T.fg,
+                    fontFamily: 'var(--dsw-font-family, ui-sans-serif)',
+                  }, ...lines.map((line, lineIdx) => h('tspan', {
+                    key: lineIdx,
+                    x: node.x + 11,
+                    dy: lineIdx === 0 ? 0 : 13,
+                  }, line))),
                   h('text', {
-                    x: node.x + 10, y: node.y + 33, fontSize: 7.4,
+                    x: node.x + 11, y: node.y + node.height - 6.5, fontSize: tall ? 7.6 : 7.2,
                     fill: T.fgSubtle, fontFamily: 'var(--dsw-font-markdown-code-font-family, ui-monospace)',
                   }, `in ${node.inDegree} / out ${node.outDegree}`),
                 )
@@ -927,8 +1200,8 @@ window.__ModuleLoader__.load({
           ),
           h('div', { style: { padding: '7px 12px', borderTop: `1px solid ${T.border}`, ...S.hint, fontSize: 11.5 } },
             picked
-              ? `已高亮「${picked}」的完整证明链路：前置依赖 ${lineage.ancestors.size} 项（品牌色），后续支撑 ${lineage.descendants.size} 项（蓝线）。再点一次取消选中。`
-              : '点击图中节点或右侧路径标签，高亮完整前置/后续依赖链路并查看定理陈述。'),
+              ? `已高亮「${picked}」的完整证明链路：前置依赖 ${lineage.ancestors.size} 项（品牌色），后续支撑 ${lineage.descendants.size} 项（蓝线）。再点或按回车取消选中。`
+              : '点击图中节点、按 Tab/Enter 键或点选右侧路径标签，高亮完整前置/后续依赖链路并查看定理陈述。'),
         ),
 
         // 右侧：粘性详情卡片 + 可点击路径芯片
@@ -938,7 +1211,7 @@ window.__ModuleLoader__.load({
                 h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
                   h('span', { style: { fontWeight: 650, fontSize: 14, color: T.fg } }, pickedNode.label),
                   h('span', { style: { ...S.pill, color: (TYPE_META[pickedNode.type] || TYPE_META.REMARK).color } }, pickedNode.type),
-                  pickedNode.shared ? h('span', { style: { ...S.pill, color: T.brand, background: T.ghostActiveBg, borderColor: 'transparent' } }, '枢纽节点') : null,
+                  pickedNode.shared ? h('span', { style: { ...S.pill, color: T.fg, background: T.ghostActiveBg, borderColor: T.ghostActiveBorder } }, '枢纽节点') : null,
                 ),
                 h('div', { style: { marginTop: 8, fontSize: 12.5, lineHeight: 1.65, color: T.fgMuted, padding: '8px 10px', borderRadius: 8, background: T.bgWell } },
                   pickedNode.statement),
@@ -997,7 +1270,7 @@ window.__ModuleLoader__.load({
                   : null,
               ),
 
-          // 复现顺序（自底向上）可点击路径芯片
+          // 复现顺序（自底向上）+ 阅读顺序（自顶向下）可点击路径芯片
           h('div', { style: { ...S.card, marginBottom: 0 } },
             h('div', { style: { fontSize: 12, fontWeight: 600, color: T.fg, marginBottom: 7 } }, '复现顺序（自底向上）'),
             h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
@@ -1014,8 +1287,11 @@ window.__ModuleLoader__.load({
                 }, label))))),
             h('div', { style: { fontSize: 12, fontWeight: 600, color: T.fg, marginTop: 12, marginBottom: 7 } }, '阅读顺序（自顶向下）'),
             h('div', { style: { display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' } },
-              ...(props.topDownOrder || []).map((label, idx) => h(react.Fragment, { key: label },
-                idx > 0 ? h('span', { style: { color: T.fgSubtle, fontSize: 11 } }, '→') : null,
+              ...(props.topDownOrder || []).map((label, idx) => h('span', {
+                key: label,
+                style: { display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' },
+              },
+                idx > 0 ? h('span', { 'aria-hidden': 'true', style: { color: T.fgSubtle, fontSize: 11 } }, '→') : null,
                 h('button', {
                   className: 'vm-chip',
                   onClick: () => onPick(picked === label ? '' : label),
@@ -1030,6 +1306,7 @@ window.__ModuleLoader__.load({
       const list = useEndpoint('/api/verymath/structures')
       const [selected, setSelected] = useState('')
       const [focus, setFocus] = useState('')
+      const debouncedFocus = useDebouncedValue(focus, 200)
       const [batches, setBatches] = useState([])
       const [picked, setPicked] = useState('')
 
@@ -1057,7 +1334,7 @@ window.__ModuleLoader__.load({
 
       const endpoint = selected === ''
         ? undefined
-        : `/api/verymath/paper?${[selected, ...batches].map(path => 'path=' + encodeURIComponent(path)).join('&')}&focus=${encodeURIComponent(focus)}`
+        : `/api/verymath/paper?${[selected, ...batches].map(path => 'path=' + encodeURIComponent(path)).join('&')}&focus=${encodeURIComponent(debouncedFocus)}`
       const result = useEndpoint(endpoint)
       const refresh = useCallback(() => { list.reload(); result.reload() }, [list.reload, result.reload])
 
@@ -1079,6 +1356,9 @@ window.__ModuleLoader__.load({
 
       const activePaper = structures.find((item) => item.path === selected)
       const peerBatches = structures.filter((item) => item.path !== selected && (!activePaper || item.title.trim() === activePaper.title.trim()))
+      const sharedCount = (data && data.sharedNodes ? data.sharedNodes.length : 0)
+      const nodeLabels = (data && data.graph && data.graph.nodes ? data.graph.nodes.filter((n) => n.type !== 'EXTERNAL').map((n) => n.label) : [])
+
       return h('div', null,
         h('div', { style: S.toolbar },
           h('select', {
@@ -1088,9 +1368,17 @@ window.__ModuleLoader__.load({
             'aria-label': '论文结构文件',
           }, ...structures.map((item) => h('option', { key: item.path, value: item.path }, `${item.title}（${item.entities} 实体）`))),
           h('input', {
-            value: focus, onChange: (event) => setFocus(event.target.value),
-            placeholder: '聚焦某条定理看依赖闭包（可留空）', style: { ...S.input, width: 240 },
+            value: focus,
+            list: 'vm-paper-focus-list',
+            onChange: (event) => setFocus(event.target.value),
+            placeholder: '聚焦某条定理看依赖闭包（可留空）',
+            style: { ...S.input, width: 240 },
           }),
+          h('datalist', { id: 'vm-paper-focus-list' },
+            ...nodeLabels.map((label) => h('option', { key: label, value: label }))),
+          focus.length > 0
+            ? h('button', { className: 'vm-btn', onClick: () => setFocus(''), style: S.btn }, '清空')
+            : null,
           h('button', { className: 'vm-btn', onClick: refresh, style: S.btn }, '刷新'),
         ),
         peerBatches.length > 0
@@ -1116,7 +1404,7 @@ window.__ModuleLoader__.load({
           ? h('div', null,
               h('div', { style: S.statRow },
                 h(Stat, { value: data.entities ?? 0, label: '实体' }),
-                h(Stat, { value: (data.sharedNodes || []).length, label: '枢纽', accent: T.brand }),
+                h(Stat, { value: sharedCount, label: '枢纽', accent: sharedCount > 0 ? T.brand : undefined }),
                 h(Stat, { value: (data.cycles || []).length, label: '环', accent: (data.cycles || []).length > 0 ? T.warning : undefined }),
                 h(Stat, { value: (data.isolated || []).length, label: '孤立' }),
                 h(Stat, { value: (data.longestChain || []).length, label: '最长链' }),
@@ -1242,9 +1530,27 @@ window.__ModuleLoader__.load({
     function VeryMathPanel() {
       const [tab, setTab] = useState('env')
       const [workspace, setWorkspace] = useState('')
+      const envCacheRef = useRef(new Map())
       const workspaceList = useEndpoint('/api/verymath/workspaces')
       const workspaces = (workspaceList.data && workspaceList.data.workspaces) || []
       useEffect(() => { if (!workspace && workspaces.length === 1) setWorkspace(workspaces[0].id) }, [workspace, workspaces])
+      const selectedWorkspaceRow = workspaces.find((row) => row.id === workspace)
+
+      const onTabKeyDown = (event, index) => {
+        if (event.key === 'ArrowRight') {
+          event.preventDefault()
+          setTab(TABS[(index + 1) % TABS.length].id)
+        } else if (event.key === 'ArrowLeft') {
+          event.preventDefault()
+          setTab(TABS[(index - 1 + TABS.length) % TABS.length].id)
+        } else if (event.key === 'Home') {
+          event.preventDefault()
+          setTab(TABS[0].id)
+        } else if (event.key === 'End') {
+          event.preventDefault()
+          setTab(TABS[TABS.length - 1].id)
+        }
+      }
 
       return h('div', { className: 'vm-root', style: S.wrap },
         h('style', { 'data-verymath-styles': 'true' }, SCOPED_CSS),
@@ -1253,30 +1559,39 @@ window.__ModuleLoader__.load({
           h('div', { style: S.title }, 'VeryMath 数学科研'),
           h('span', { style: S.subtitle }, '双语术语 · 定理依赖 · 工具链'),
           h('div', { style: S.tabs, role: 'tablist', 'aria-label': 'VeryMath 功能页签' },
-            ...TABS.map((item) => h('button', {
-              key: item.id,
-              className: 'vm-tab',
-              onClick: () => setTab(item.id),
-              style: item.id === tab ? { ...S.tab, ...S.tabOn } : S.tab,
-            }, item.label))),
+            ...TABS.map((item, idx) => {
+              const selected = item.id === tab
+              return h('button', {
+                key: item.id,
+                type: 'button',
+                role: 'tab',
+                'aria-selected': selected,
+                tabIndex: selected ? 0 : -1,
+                className: 'vm-tab',
+                onClick: () => setTab(item.id),
+                onKeyDown: (event) => onTabKeyDown(event, idx),
+                style: selected ? { ...S.tab, ...S.tabOn } : S.tab,
+              }, item.label)
+            })),
         ),
-        h('div', { style: S.subbar },
-          h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, ...S.hint, color: T.fgMuted } },
-            '工作区',
-            h('select', {
-              'aria-label': 'VeryMath 工作区',
-              value: workspace,
-              onChange: event => setWorkspace(event.target.value),
-              style: S.select,
-            },
-              h('option', { value: '' }, '请选择工作区'),
-              ...workspaces.map(row => h('option', { key: row.id, value: row.id }, row.path)))),
-          workspaces.length > 0
-            ? h('span', { className: 'vm-tabular', style: { ...S.pill, marginLeft: 'auto' } }, `${workspaces.length} 个已打开工作区`)
-            : null,
-        ),
-        h(WorkspaceContext.Provider, { value: workspace }, h('div', { key: workspace, style: S.body },
-          tab === 'env' ? h(EnvTab, null) : null,
+        workspaces.length > 1
+          ? h('div', { style: S.subbar },
+              h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, ...S.hint, color: T.fgMuted } },
+                '工作区',
+                h('select', {
+                  'aria-label': 'VeryMath 工作区',
+                  title: selectedWorkspaceRow ? selectedWorkspaceRow.path : '',
+                  value: workspace,
+                  onChange: event => setWorkspace(event.target.value),
+                  style: S.select,
+                },
+                  h('option', { value: '' }, '请选择工作区'),
+                  ...workspaces.map(row => h('option', { key: row.id, value: row.id, title: row.path }, folderBasename(row.path))))),
+              h('span', { className: 'vm-tabular', style: { ...S.pill, marginLeft: 'auto' } }, `${workspaces.length} 个已打开工作区`),
+            )
+          : null,
+        h(WorkspaceContext.Provider, { value: workspace }, h('div', { key: workspace, role: 'tabpanel', style: S.body },
+          tab === 'env' ? h(EnvTab, { envCache: envCacheRef.current }) : null,
           tab === 'glossary' ? h(GlossaryTab, null) : null,
           tab === 'paper' ? h(PaperTab, null) : null,
           tab === 'skills' ? h(SkillsTab, null) : null,
