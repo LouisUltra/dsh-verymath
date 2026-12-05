@@ -6,7 +6,15 @@
 
 `@louisultra/dsh-verymath` 把 [VeryMath](https://github.com/orgs/VeryMath/repositories) 的 AI4Math 技能与工具封装为 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness)插件，适用于 [EduWork](https://github.com/ECNU/EduWork) 及其他 DSH 0.2.x 宿主。对应 [ECNU/EduWork#152](https://github.com/ECNU/EduWork/issues/152) 的首批场景。
 
-> **官方收录状态**：完整保留 10 个 VeryMath 官方仓库（30 个顶层技能 + 内置 Sage 参考语料）的官方维护包 **`@eduwork/dsh-verymath`** 已合入 [`ECNU/EduWork`](https://github.com/ECNU/EduWork) 主分支（[`packages/dsh-verymath`](https://github.com/ECNU/EduWork/tree/main/packages/dsh-verymath)，[PR #301](https://github.com/ECNU/EduWork/pull/301) / [PR #393](https://github.com/ECNU/EduWork/pull/393)）。本仓库继续维护纯 MIT 许可、16 个改编技能的轻量独立社区包 `@louisultra/dsh-verymath`。
+> **迁移提示（推荐切换至官方包 [`@eduwork/dsh-verymath`](https://www.npmjs.com/package/@eduwork/dsh-verymath)）**：
+> VeryMath 数学科研插件已由 [`ECNU/EduWork`](https://github.com/ECNU/EduWork) 正式收录并发布官方维护包 **`@eduwork/dsh-verymath`**（完整保留 10 个 VeryMath 官方仓库的 30 个顶层技能、内置 Sage 参考语料、原生选择性加载持久化与会话进程沙箱），并已随 [EduWork 0.4.15](https://github.com/ECNU/EduWork/releases/tag/v0.4.15) 预装发布（[PR #301](https://github.com/ECNU/EduWork/pull/301) / [PR #395](https://github.com/ECNU/EduWork/pull/395)）。
+> - **EduWork 0.4.15+ 用户**：无需手动安装，直接在「**插件 → EduWork 扩展**」中启用内置的 VeryMath 即可；若此前安装过本社区包，建议先执行 `dsh plugin --profile <你的profile> remove @louisultra/dsh-verymath` 避免重复挂载。
+> - **独立 DSH 0.2.x 用户**：推荐改用官方包：
+>   ```sh
+>   dsh plugin --profile <你的profile> remove @louisultra/dsh-verymath
+>   dsh plugin --profile <你的profile> add @eduwork/dsh-verymath
+>   ```
+> - **本仓库状态**：已进入归档/按需维护阶段；纯 MIT 许可、16 个改编技能的轻量包 `@louisultra/dsh-verymath@0.7.2` 仍保留可用，后续功能演进以 [`ECNU/EduWork/packages/dsh-verymath`](https://github.com/ECNU/EduWork/tree/main/packages/dsh-verymath) 为准。
 
 ## 快速上手
 

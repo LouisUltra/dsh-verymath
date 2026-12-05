@@ -6,7 +6,15 @@
 
 `@louisultra/dsh-verymath` packages the VeryMath AI4Math skills and tools as a [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) plugin for [EduWork](https://github.com/ECNU/EduWork) and other DSH 0.2.x hosts. It addresses the first-phase scenarios of [ECNU/EduWork#152](https://github.com/ECNU/EduWork/issues/152).
 
-> **Official integration status**: The official multi-repository package **`@eduwork/dsh-verymath`** (preserving 10 official VeryMath repositories with 30 top-level skills and the bundled Sage reference corpus) has been merged into [`ECNU/EduWork`](https://github.com/ECNU/EduWork) `main` ([`packages/dsh-verymath`](https://github.com/ECNU/EduWork/tree/main/packages/dsh-verymath), [PR #301](https://github.com/ECNU/EduWork/pull/301) / [PR #393](https://github.com/ECNU/EduWork/pull/393)). This repository continues to maintain the lightweight, pure-MIT 16-skill standalone community package `@louisultra/dsh-verymath`.
+> **Migration notice (recommended: switch to [`@eduwork/dsh-verymath`](https://www.npmjs.com/package/@eduwork/dsh-verymath))**:
+> The VeryMath math-research plugin has been officially adopted by [`ECNU/EduWork`](https://github.com/ECNU/EduWork) and published as **`@eduwork/dsh-verymath`** (preserving all 10 official VeryMath repositories with 30 top-level skills, the bundled Sage reference corpus, persistent selective skill loading, and host process sandboxing). It ships preinstalled (opt-in) in [EduWork 0.4.15+](https://github.com/ECNU/EduWork/releases/tag/v0.4.15) ([PR #301](https://github.com/ECNU/EduWork/pull/301) / [PR #395](https://github.com/ECNU/EduWork/pull/395)).
+> - **EduWork 0.4.15+ users**: No manual install needed — enable VeryMath under **Plugins → EduWork extensions**. If you previously installed this community package, remove it first to avoid duplicate registration: `dsh plugin --profile <your-profile> remove @louisultra/dsh-verymath`.
+> - **Standalone DSH 0.2.x users**: Switch to the official package:
+>   ```sh
+>   dsh plugin --profile <your-profile> remove @louisultra/dsh-verymath
+>   dsh plugin --profile <your-profile> add @eduwork/dsh-verymath
+>   ```
+> - **Repository status**: Archived / maintenance-only. The lightweight, pure-MIT 16-skill package `@louisultra/dsh-verymath@0.7.2` remains available on npm; ongoing development lives in [`ECNU/EduWork/packages/dsh-verymath`](https://github.com/ECNU/EduWork/tree/main/packages/dsh-verymath).
 
 ## Quick start
 

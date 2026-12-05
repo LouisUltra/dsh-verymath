@@ -1,7 +1,7 @@
 # VeryMath → dsh-verymath 接入矩阵
 
-> **适用范围说明（2026-12-01 更新）**：本文件是 `2026-10` 规划社区独立包 `@louisultra/dsh-verymath`（纯 MIT 许可、轻量 16 技能）时的调研与取舍记录。
-> 官方包 **`@eduwork/dsh-verymath@0.1.0`** 已通过 [PR #301](https://github.com/ECNU/EduWork/pull/301) 与 [PR #393](https://github.com/ECNU/EduWork/pull/393) 正式合入 `ECNU/EduWork` 主分支（`packages/dsh-verymath`），采用**按组件保留原始许可（MulanPSL-2.0 / MIT / GPL-3.0 / CC BY-SA 3.0）完整原样收录 10 个官方仓库共 30 个顶层技能**（含 `AI4Math-Sagemath-skill`、`AI4Math-Evolving`、`co-mathematician` 等）。下文仅反映纯 MIT 独立社区包的早期裁剪依据，切勿套用到官方内置包。
+> **适用范围说明（2026-12-05 归档）**：本文件是 `2026-10` 规划社区独立包 `@louisultra/dsh-verymath`（纯 MIT 许可、轻量 16 技能）时的调研与取舍记录。
+> 官方包 **`@eduwork/dsh-verymath@0.1.0`** 已通过 [PR #301](https://github.com/ECNU/EduWork/pull/301)、[PR #393](https://github.com/ECNU/EduWork/pull/393) 与 [PR #395](https://github.com/ECNU/EduWork/pull/395) 正式发布至 npm 并随 [EduWork 0.4.15](https://github.com/ECNU/EduWork/releases/tag/v0.4.15) 预装上线，采用**按组件保留原始许可（MulanPSL-2.0 / MIT / GPL-3.0 / CC BY-SA 3.0）完整原样收录 10 个官方仓库共 30 个顶层技能**（含 `AI4Math-Sagemath-skill`、`AI4Math-Evolving`、`co-mathematician` 等）。下文仅作为纯 MIT 独立社区包早期裁剪的历史归档。
 >
 > 本文件记录接入决策与**已实证**的事实，每条事实标注证据来源（命令/文件路径）。
 
